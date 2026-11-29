@@ -1,0 +1,50 @@
+{
+    "name": "WebXR.InputSystem",
+    "rootNamespace": "",
+    "references": [
+        "WebXR",
+        "Unity.InputSystem",
+        "Unity.XR.Interaction.Toolkit",
+        "Unity.XR.CoreUtils"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": true,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "1.4.4",
+            "define": "UNITY_INPUT_SYSTEM_1_4_4_OR_NEWER"
+        },
+        {
+            "name": "com.unity.xr.hands",
+            "expression": "1.1.0",
+            "define": "XR_HANDS_1_1_OR_NEWER"
+        },
+        {
+            "name": "com.de-panther.webxr-input-profiles-loader",
+            "expression": "0.6.2",
+            "define": "WEBXR_INPUT_PROFILES"
+        },
+        {
+            "name": "Unity",
+            "expression": "[2021.3.11,2022.1)",
+            "define": "HAS_POSITION_AND_ROTATION"
+        },
+        {
+            "name": "Unity",
+            "expression": "2022.3",
+            "define": "HAS_POSITION_AND_ROTATION"
+        },
+        {
+            "name": "com.unity.xr.interaction.toolkit",
+            "expression": "2.5.2",
+            "define": "HAS_XR_INTERACTION_TOOLKIT"
+        }
+    ],
+    "noEngineReferences": false
+}

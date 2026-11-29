@@ -1,0 +1,39 @@
+{
+    "name": "WebXR.Interactions",
+    "rootNamespace": "",
+    "references": [
+        "WebXR",
+        "WebXR.InputSystem",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [
+        {
+            "name": "com.de-panther.webxr-input-profiles-loader",
+            "expression": "0.6.2",
+            "define": "WEBXR_INPUT_PROFILES"
+        },
+        {
+            "name": "Unity",
+            "expression": "[2021.3.11,2022.1)",
+            "define": "HAS_POSITION_AND_ROTATION"
+        },
+        {
+            "name": "Unity",
+            "expression": "2022.3",
+            "define": "HAS_POSITION_AND_ROTATION"
+        },
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "1.4.4",
+            "define": "UNITY_INPUT_SYSTEM_1_4_4_OR_NEWER"
+        }
+    ],
+    "noEngineReferences": false
+}

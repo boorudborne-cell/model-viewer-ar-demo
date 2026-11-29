@@ -1,0 +1,20 @@
+{
+  "name": "Task7.Runtime",
+  "rootNamespace": "Task7",
+  "references": [
+    "WebXR",
+    "WebXR.InputSystem",
+    "Unity.XR.Interaction.Toolkit",
+    "Unity.InputSystem",
+    "Unity.XR.CoreUtils"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
