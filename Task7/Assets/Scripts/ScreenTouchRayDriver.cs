@@ -1,8 +1,7 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
-using UnityEngine.XR.Interaction.Toolkit.Interactors.Visuals;
 
 namespace Task7
 {
@@ -10,8 +9,9 @@ namespace Task7
     /// Экранный ray-интерактор для WebXR AR на телефоне без контроллеров.
     /// Луч выходит из камеры через точку касания; при касании объекта
     /// запускается ручная XRI-интеракция (StartManualInteraction), поэтому
-    /// XR Grab Interactable перемещается вслед за пальцем. Двойной тап
-    /// по пустому месту возвращает объект в viewer-space.
+    /// XR Grab Interactable перемещается вслед за пальцем. Линия луча
+    /// намеренно не рисуется — на телефоне она выглядит как лишняя стрелка.
+    /// Двойной тап по пустому месту возвращает объект в viewer-space.
     /// </summary>
     [RequireComponent(typeof(XRRayInteractor))]
     public class ScreenTouchRayDriver : MonoBehaviour
@@ -25,16 +25,12 @@ namespace Task7
         [Tooltip("Слои, по которым ищется объект. По умолчанию все, кроме Ignore Raycast.")]
         public LayerMask raycastMask = ~0;
 
-        [Tooltip("Показывать луч только во время касания.")]
-        public bool showLineOnlyWhileTouching = true;
-
-        public LineRenderer lineRenderer;
-        public XRInteractorLineVisual lineVisual;
-
         private XRRayInteractor _rayInteractor;
         private bool _dragging;
         private float _lastTapTime = -10f;
         private Vector2 _lastTapPosition;
+
+        public bool IsDragging => _dragging;
 
         private void Awake()
         {
@@ -46,16 +42,12 @@ namespace Task7
             _rayInteractor.enableUIInteraction = false;
             _rayInteractor.hitClosestOnly = true;
 
-            if (lineVisual != null)
-            {
-                lineVisual.enabled = !showLineOnlyWhileTouching;
-                lineVisual.lineLength = maxDistance;
-                lineVisual.lineWidth = 0.004f;
-            }
-            if (lineRenderer != null)
-                lineRenderer.enabled = !showLineOnlyWhileTouching;
+            // Линии экранного луча нет: пользователь видит только подсветку куба.
+            var line = GetComponent<LineRenderer>();
+            if (line != null) line.enabled = false;
+            var lineVisual = GetComponent<UnityEngine.XR.Interaction.Toolkit.Interactors.Visuals.XRInteractorLineVisual>();
+            if (lineVisual != null) lineVisual.enabled = false;
 
-            // Луч не должен попадать в собственный коллайдер камеры/пола.
             raycastMask &= ~(1 << LayerMask.NameToLayer("Ignore Raycast"));
         }
 
@@ -63,41 +55,29 @@ namespace Task7
         {
             if (viewer == null) return;
 
-            if (TryGetPointer(out Vector2 screenPosition, out bool pressed, out bool pressedThisFrame,
+            if (!TryGetPointer(out Vector2 screenPosition, out bool pressed, out bool pressedThisFrame,
                     out bool releasedThisFrame, out bool multiTouch))
             {
-                if (multiTouch)
-                {
-                    EndDrag();
-                    UpdateRay(screenPosition, false);
-                    return;
-                }
-
-                UpdateRay(screenPosition, pressed);
-                if (lineRenderer != null) lineRenderer.enabled = !showLineOnlyWhileTouching || pressed;
-                if (lineVisual != null) lineVisual.enabled = !showLineOnlyWhileTouching || pressed;
-
-                if (pressedThisFrame)
-                {
-                    if (!TryStartDrag(screenPosition))
-                        RegisterTap(screenPosition);
-                }
-
-                if (releasedThisFrame)
-                {
-                    EndDrag();
-                    if (showLineOnlyWhileTouching)
-                    {
-                        if (lineRenderer != null) lineRenderer.enabled = false;
-                        if (lineVisual != null) lineVisual.enabled = false;
-                    }
-                }
-            }
-            else
-            {
                 EndDrag();
-                UpdateRay(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f), false);
+                UpdateRay(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f));
+                return;
             }
+
+            if (multiTouch)
+            {
+                // Два пальца — это pinch. Захват отпускаем, им управляет PinchScaleGesture.
+                EndDrag();
+                UpdateRay(screenPosition);
+                return;
+            }
+
+            UpdateRay(screenPosition);
+
+            if (pressedThisFrame && !TryStartDrag(screenPosition))
+                RegisterTap(screenPosition);
+
+            if (releasedThisFrame)
+                EndDrag();
         }
 
         private bool TryGetPointer(out Vector2 position, out bool pressed, out bool pressedThisFrame,
@@ -122,7 +102,6 @@ namespace Task7
                 }
 
                 // Тачскрин есть, но касания нет — на десктопе пробуем мышь.
-                // На телефоне Mouse.current == null, поэтому это безопасно.
             }
 
             var mouse = Mouse.current;
@@ -138,15 +117,12 @@ namespace Task7
             return false;
         }
 
-        private void UpdateRay(Vector2 screenPosition, bool visible)
+        private void UpdateRay(Vector2 screenPosition)
         {
             Ray ray = viewer.ScreenPointToRay(screenPosition);
 
             // XRRayInteractor берёт origin из своего Transform, а направление — из forward.
             transform.SetPositionAndRotation(ray.origin, Quaternion.LookRotation(ray.direction, Vector3.up));
-
-            if (lineVisual != null && !lineVisual.enabled && visible)
-                lineVisual.enabled = true;
         }
 
         private bool TryStartDrag(Vector2 screenPosition)
@@ -162,14 +138,18 @@ namespace Task7
             IXRSelectInteractable selectable = grab;
             _rayInteractor.StartManualInteraction(selectable);
             _dragging = true;
-            if (lineRenderer != null) lineRenderer.enabled = true;
-            if (lineVisual != null) lineVisual.enabled = true;
 
             var feedback = grab.GetComponent<ArtifactInteractionFeedback>();
             if (feedback != null) feedback.Flash();
 
             Debug.Log("[Task7] Touch ray drag started: " + grab.name);
             return true;
+        }
+
+        /// <summary>Принудительно завершает захват (вызывается при старте pinch).</summary>
+        public void CancelDrag()
+        {
+            EndDrag();
         }
 
         private void EndDrag()

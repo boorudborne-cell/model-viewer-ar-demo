@@ -13,8 +13,9 @@
 | Использован XR Interaction Toolkit | `com.unity.xr.interaction.toolkit` **3.5.1**; в сцене `XRInteractionManager`, `XRGrabInteractable`, `XRRayInteractor`, `XRInteractorLineVisual`, `ActionBasedController` |
 | Подключён и работает webxr-xrit-bridge | Вендорен пакет `Packages/com.de-panther.webxr-interactions` (WebXR Interactions 0.25.0); в сцене `WebXRInputSystem`, который создаёт Input System-устройства `WebXRController` для XRI |
 | Перемещение объекта | `XRGrabInteractable` + `XRRayInteractor`: на контроллерах — ray-интеракция, на телефоне — экранный `ScreenTouchRayDriver` с `StartManualInteraction` |
-| Масштабирование | `PinchScaleGesture`: pinch двумя пальцами; на десктопе — колесо мыши |
+| Масштабирование | `PinchScaleGesture`: pinch двумя пальцами; на десктопе — колесо мыши. `maxScale = 0.5`, дистанция до камеры не меньше 1 м |
 | Визуальный отклик | `ArtifactInteractionFeedback`: смена `_BaseColor` и `_EmissionColor`, вспышка, контурная обводка (inverted hull) |
+| FPS | `Task7Diagnostics.OnGUI` — небольшой счётчик в левом верхнем углу |
 | WebGL + WebXR AR | Сборка WebGL с шаблоном WebXR2020 и прозрачной AR-камерой; сцена проверена в браузере |
 
 ## Структура Task7
@@ -110,8 +111,8 @@ HDR выключен для прозрачного AR-фона.
 
 ## Результат сборки
 
-- `RESULT=Succeeded`, **0 ошибок**, 7 предупреждений (обселетные API XRI/Unity).
-- Размер: **41,90 МБ** (`Build/WebGL/build-report.txt`).
+- `RESULT=Succeeded`, **0 ошибок**, 6 предупреждений (обселетные API XRI/Unity).
+- Размер: **41,92 МБ** (`Build/WebGL/build-report.txt`).
 - Проверено в Chromium (WebGL 2.0): сцена загружается, камера включена,
   `artifact.visible=True`, `WebXRManager` один, XRI Manager и bridge — OK.
 - Проверены: перетаскивание мышью/лучом, pinch двумя касаниями, колесо мыши,
@@ -135,6 +136,12 @@ HDR выключен для прозрачного AR-фона.
   переходе в VR/AR; в mono-AR используется та же камера как `cameraARL`.
   `WebXRSessionController` каждый кадр возвращает `camera.enabled = true`,
   иначе WebGL-сцена остаётся пустой.
+- **Луч экранного касания не рисуется.** На телефоне он выглядел как лишняя
+  синяя стрелка. Контроллерный луч включается только при реальном трекинге.
+- **Pinch не конфликтует с XRI.** При старте жеста вызывается `CancelDrag()`,
+  у `XRGrabInteractable` выключен `trackScale`, масштаб ограничен `0.5`,
+  а объект не подпускается к камере ближе 1 м — иначе камера попадала внутрь
+  коллайдера и перетаскивание переставало работать.
 - iOS Safari не поддерживает `immersive-ar` WebXR; для iOS нужен другой путь
   (AR Quick Look / USDZ), это вне задания.
 

@@ -1,13 +1,14 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 namespace Task7
 {
     /// <summary>
     /// Масштабирование объекта двумя пальцами (pinch) в WebGL/AR,
-    /// а также колесом мыши в редакторе. Жест работает поверх XRI:
-    /// при начале pinch ручная ray-интеракция завершается, чтобы
-    /// перемещение и масштаб не конфликтовали.
+    /// а также колесом мыши в редакторе. При старте pinch принудительно
+    /// завершается ray-захват, а XR Grab Interactable не трогает scale —
+    /// иначе XRI и жест борются за localScale и объект «залипает».
     /// </summary>
     public class PinchScaleGesture : MonoBehaviour
     {
@@ -17,8 +18,13 @@ namespace Task7
         [Tooltip("Ссылка на якорь: при жесте объект остаётся на месте.")]
         public ViewerSpaceAnchor anchor;
 
+        [Tooltip("Экранный драйвер, чтобы гарантированно завершить захват.")]
+        public ScreenTouchRayDriver touchDriver;
+
         [Min(0.01f)] public float minScale = 0.12f;
-        [Min(0.05f)] public float maxScale = 1.2f;
+
+        [Tooltip("Верхний предел localScale. Куб не должен накрывать камеру.")]
+        [Min(0.05f)] public float maxScale = 0.5f;
 
         [Tooltip("Чувствительность колеса мыши (редактор/десктоп).")]
         public float wheelSensitivity = 0.12f;
@@ -26,16 +32,30 @@ namespace Task7
         [Tooltip("Порог изменения расстояния между пальцами, чтобы начать жест, px.")]
         public float pinchThreshold = 4f;
 
+        [Tooltip("Минимальный зазор от камеры до поверхности куба, м.")]
+        public float cameraClearance = 0.18f;
+
+        [Tooltip("Минимальная дистанция до камеры при масштабировании, м.")]
+        public float minViewerDistance = 1.0f;
+
         private bool _pinching;
         private float _startDistance;
         private Vector3 _startScale;
-        private bool _releasedAnchor;
+        private Vector3 _initialScale;
+        private XRGrabInteractable _grab;
 
         private void Awake()
         {
             if (target == null) target = transform;
             if (anchor == null) anchor = GetComponent<ViewerSpaceAnchor>();
-            _startScale = target.localScale;
+            if (touchDriver == null) touchDriver = FindFirstObjectByType<ScreenTouchRayDriver>();
+            if (minViewerDistance <= 0.01f) minViewerDistance = 1.0f;
+
+            _initialScale = target.localScale;
+            _startScale = _initialScale;
+
+            _grab = GetComponent<XRGrabInteractable>();
+            if (_grab != null) _grab.trackScale = false;
         }
 
         private void Update()
@@ -56,27 +76,23 @@ namespace Task7
                     if (!_pinching)
                     {
                         if (distance < pinchThreshold) return;
+
                         _pinching = true;
                         _startDistance = Mathf.Max(distance, 1f);
                         _startScale = target.localScale;
-                        _releasedAnchor = false;
+
+                        // Сначала отпускаем XRI-захват, затем масштабируем.
+                        if (touchDriver != null) touchDriver.CancelDrag();
+                        if (anchor != null) anchor.ReleaseAnchor();
                     }
 
                     if (_startDistance <= 0.001f) return;
 
-                    if (!_releasedAnchor && anchor != null)
-                    {
-                        anchor.ReleaseAnchor();
-                        _releasedAnchor = true;
-                    }
-
                     float factor = distance / _startDistance;
                     Vector3 scale = _startScale * factor;
-                    float maxAxis = Mathf.Max(scale.x, scale.y, scale.z);
-                    float minAxis = Mathf.Min(scale.x, scale.y, scale.z);
-                    if (maxAxis > maxScale) scale *= maxScale / maxAxis;
-                    if (minAxis < minScale) scale *= minScale / minAxis;
+                    scale = ClampScale(scale);
                     target.localScale = scale;
+                    KeepOutsideCamera();
                     return;
                 }
             }
@@ -85,6 +101,13 @@ namespace Task7
             {
                 _pinching = false;
                 _startScale = target.localScale;
+
+                Transform cam = anchor != null && anchor.viewer != null
+                    ? anchor.viewer
+                    : (Camera.main != null ? Camera.main.transform : null);
+                float distance = cam != null ? Vector3.Distance(cam.position, target.position) : -1f;
+                Debug.Log($"[Task7] Pinch end: scale={target.localScale}, " +
+                          $"pos={target.position}, distance={distance:0.00}, min={minViewerDistance:0.00}");
             }
 
             // На десктопе удобно проверять масштаб колесом мыши.
@@ -95,21 +118,47 @@ namespace Task7
                 if (Mathf.Abs(scroll) > 0.01f)
                 {
                     float factor = Mathf.Exp(scroll * wheelSensitivity * 0.01f);
-                    Vector3 scale = target.localScale * factor;
-                    float maxAxis = Mathf.Max(scale.x, scale.y, scale.z);
-                    float minAxis = Mathf.Min(scale.x, scale.y, scale.z);
-                    if (maxAxis > maxScale) scale *= maxScale / maxAxis;
-                    if (minAxis < minScale) scale *= minScale / minAxis;
-                    target.localScale = scale;
+                    target.localScale = ClampScale(target.localScale * factor);
                     if (anchor != null) anchor.ReleaseAnchor();
+                    KeepOutsideCamera();
                 }
             }
+        }
+
+        private Vector3 ClampScale(Vector3 scale)
+        {
+            float maxAxis = Mathf.Max(scale.x, scale.y, scale.z);
+            float minAxis = Mathf.Min(scale.x, scale.y, scale.z);
+            if (maxAxis > maxScale) scale *= maxScale / maxAxis;
+            if (minAxis < minScale) scale *= minScale / minAxis;
+            return scale;
+        }
+
+        /// <summary>
+        /// Не даёт кубу «съесть» камеру: иначе луч начинается внутри коллайдера,
+        /// Physics.Raycast не находит объект, и перетаскивание перестаёт работать.
+        /// </summary>
+        private void KeepOutsideCamera()
+        {
+            Transform cam = anchor != null && anchor.viewer != null
+                ? anchor.viewer
+                : (Camera.main != null ? Camera.main.transform : null);
+            if (cam == null) return;
+
+            Vector3 delta = target.position - cam.position;
+            float radius = target.lossyScale.magnitude * 0.5f;
+            float minDistance = Mathf.Max(radius + cameraClearance, minViewerDistance);
+            if (delta.sqrMagnitude >= minDistance * minDistance) return;
+
+            Vector3 direction = delta.sqrMagnitude > 0.0001f ? delta.normalized : cam.forward;
+            target.position = cam.position + direction * minDistance;
         }
 
         /// <summary>Возвращает исходный масштаб (вызывается кнопкой «Сброс»).</summary>
         public void ResetScale()
         {
-            target.localScale = _startScale;
+            target.localScale = _initialScale;
+            _startScale = _initialScale;
         }
     }
 }

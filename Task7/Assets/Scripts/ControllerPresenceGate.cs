@@ -24,8 +24,10 @@ namespace Task7
         private bool _lastState;
         private bool _initialized;
 
-        private void Start()
+        private void Awake()
         {
+            // Сразу гасим луч/модель, иначе на телефоне на один кадр
+            // появляется синяя стрелка от нетрекинг-контроллера.
             Apply(false);
         }
 

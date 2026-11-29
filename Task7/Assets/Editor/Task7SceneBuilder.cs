@@ -131,7 +131,9 @@ namespace Task7.EditorTools
             grab.movementType = XRBaseInteractable.MovementType.Kinematic;
             grab.trackPosition = true;
             grab.trackRotation = true;
-            grab.trackScale = true;
+            // Масштаб меняет только PinchScaleGesture; иначе XRI и жест
+            // борются за localScale и объект «залипает».
+            grab.trackScale = false;
             grab.throwOnDetach = false;
             grab.useDynamicAttach = true;
             grab.snapToColliderVolume = true;
@@ -145,7 +147,8 @@ namespace Task7.EditorTools
             pinch.target = artifact.transform;
             pinch.anchor = anchor;
             pinch.minScale = 0.12f;
-            pinch.maxScale = 1.2f;
+            pinch.maxScale = 0.5f;
+            pinch.minViewerDistance = 1.0f;
 
             var reset = artifact.AddComponent<ArtifactReset>();
             reset.anchor = anchor;
@@ -164,21 +167,15 @@ namespace Task7.EditorTools
             touchRay.enableUIInteraction = false;
             touchRay.hitClosestOnly = true;
 
-            var touchLine = touchRayGO.AddComponent<LineRenderer>();
-            SetupLineRenderer(touchLine, lineMaterial);
-            touchLine.enabled = false;
-
-            var touchVisual = touchRayGO.AddComponent<XRInteractorLineVisual>();
-            SetupLineVisual(touchVisual);
-            touchVisual.enabled = false;
-
+            // Линию экранного луча не создаём: на телефоне она выглядит
+            // как лишняя синяя стрелка от камеры к кубу.
             var touchDriver = touchRayGO.AddComponent<ScreenTouchRayDriver>();
             touchDriver.viewer = camera;
             touchDriver.artifact = reset;
             touchDriver.raycastMask = ~0;
-            touchDriver.lineRenderer = touchLine;
-            touchDriver.lineVisual = touchVisual;
             touchDriver.maxDistance = 10f;
+
+            pinch.touchDriver = touchDriver;
 
             // ---------- Сохранение ----------
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), ScenePath);
@@ -231,6 +228,13 @@ namespace Task7.EditorTools
             gate.lineVisual = visual;
             gate.lineRenderer = line;
             gate.model = model;
+
+            // До появления реального трекинга контроллер не должен светить
+            // лучом/моделью — на телефоне это выглядит как синяя стрелка.
+            ray.enabled = false;
+            visual.enabled = false;
+            line.enabled = false;
+            model.SetActive(false);
         }
 
         private static void SetupLineRenderer(LineRenderer line, Material material)
