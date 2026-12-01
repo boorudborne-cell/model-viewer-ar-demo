@@ -280,7 +280,14 @@ html, body.ar-page { height: 100%; }
   box-shadow: 0 30px 90px rgba(0, 0, 0, .7), 0 0 0 1px rgba(200, 162, 74, .35);
 }
 
-.demo-stage__frame img { display: block; max-width: 100%; max-height: 76vh; object-fit: contain; }
+.demo-stage__frame img {
+  display: block;
+  max-width: 100%;
+  max-height: var(--demo-avail, 74vh);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
 
 .demo-stage__fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 

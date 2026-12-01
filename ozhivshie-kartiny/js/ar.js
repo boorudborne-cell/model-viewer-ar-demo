@@ -100,11 +100,13 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
     el.sheetText.textContent = painting.description;
     el.guideBtn.textContent = '▶ Аудиогид';
     show(el.sheet);
+    if (state.demo) requestAnimationFrame(resizeDemoCanvas);
   }
 
   function closeSheet() {
     hide(el.sheet);
     stopSpeech();
+    if (state.demo) requestAnimationFrame(resizeDemoCanvas);
   }
 
   function showLoading(text) {
@@ -567,6 +569,20 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
   }
 
   function resizeDemoCanvas() {
+    const stage = el.demoStage;
+    // Нижний отступ — по реальной высоте карточки экспоната, иначе на узких экранах
+    // она перекрывает подписи и часть изображения.
+    const sheetSpace = !el.sheet.hidden ? el.sheet.offsetHeight + 20 : 20;
+    stage.style.paddingBottom = Math.min(stage.clientHeight * 0.55, sheetSpace) + 'px';
+
+    const stageStyle = getComputedStyle(stage);
+    const controls = stage.querySelector('.demo-stage__controls');
+    const avail = stage.clientHeight
+      - parseFloat(stageStyle.paddingTop)
+      - parseFloat(stageStyle.paddingBottom)
+      - (controls ? controls.offsetHeight + 16 : 0);
+    stage.style.setProperty('--demo-avail', Math.max(120, Math.round(avail)) + 'px');
+
     const rect = el.demoImage.getBoundingClientRect();
     el.demoFx.width = Math.max(1, Math.round(rect.width));
     el.demoFx.height = Math.max(1, Math.round(rect.height));
