@@ -14,7 +14,7 @@
 ## Возможности
 
 - **Трекинг изображений** без установки приложения — достаточно браузера Chrome/Safari.
-- **Семь экспонатов** с индивидуальными визуальными эффектами (Three.js, системы частиц и свечение).
+- **Восемь экспонатов** с индивидуальными визуальными эффектами (Three.js, системы частиц и свечение).
 - **Карточка экспоната** с названием, автором, годом, техникой и описанием.
 - **Аудиогид** на основе Web Speech API (русский голос браузера).
 - **Снимок**: композит кадра камеры и AR-слоя сохраняется в PNG.
@@ -129,6 +129,7 @@ node scripts/build-targets.mjs assets/paintings targets/paintings.mind
 Репродукции находятся в общественном достоянии и загружены с Wikimedia Commons:
 
 - И. К. Айвазовский, «Девятый вал» (1850) — [файл](https://commons.wikimedia.org/wiki/File:The_Ninth_Wave,_Ivan_Aivazovsky,_1850.jpg)
+- Г. Гольбейн Младший, «Послы» (1533) — [файл](https://commons.wikimedia.org/wiki/File:Hans_Holbein_the_Younger_-_The_Ambassadors_-_Google_Art_Project.jpg)
 - В. В. Верещагин, «Апофеоз войны» (1871) — [файл](https://commons.wikimedia.org/wiki/File:Vasily_Vereshchagin_-_Апофеоз_войны_-_Google_Art_Project.jpg)
 - В. М. Васнецов, «Витязь на распутье» (1882) — [файл](https://commons.wikimedia.org/wiki/File:Victor_Vasnetsov_-_Knight_at_the_Crossroads_-_Google_Art_Project.jpg)
 - Ж.-Л. Жером, «Pollice verso» (1872) — [файл](https://commons.wikimedia.org/wiki/File:Jean-Leon_Gerome_Pollice_Verso.jpg)

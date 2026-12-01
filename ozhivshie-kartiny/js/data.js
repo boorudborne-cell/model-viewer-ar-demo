@@ -2,7 +2,8 @@
  * Каталог экспонатов виртуальной галереи.
  * targetIndex соответствует порядку изображений при компиляции targets/paintings.mind
  * (файлы компилируются в алфавитном порядке:
- *  aivazovsky, apotheosis, knight-crossroads, pollice-verso, shishkin, two-crowns, vasnetsov).
+ *  aivazovsky, ambassadors, apotheosis, knight-crossroads, pollice-verso,
+ *  shishkin, two-crowns, vasnetsov).
  */
 window.PAINTINGS = [
   {
@@ -32,8 +33,35 @@ window.PAINTINGS = [
     accent: '#7cc7ff'
   },
   {
-    id: 'apotheosis',
+    id: 'ambassadors',
     targetIndex: 1,
+    title: 'Послы',
+    author: 'Ганс Гольбейн Младший',
+    year: 1533,
+    technique: 'Дубовая доска, масло',
+    size: '207 × 209,5 см',
+    museum: 'Национальная галерея, Лондон',
+    image: 'assets/paintings/ambassadors.jpg',
+    thumb: 'assets/thumbs/ambassadors.jpg',
+    aspect: 1280 / 1261,
+    effect: 'epic',
+    short: 'Два французских посла, стол с приборами и череп-обманка.',
+    description:
+      'На портрете — Жан де Дентевиль и Жорж де Сельв, посланники Франции при дворе Генриха VIII. ' +
+      'Стол между ними завален инструментами, глобусом и лютней — символами наук и искусств. ' +
+      'Внизу по полу вытянут череп: его видно только под острым углом зрения. Эта анаморфоза — ' +
+      'напоминание о смерти, скрытое среди земных достижений.',
+    guide:
+      'Перед вами «Послы» Ганса Гольбейна Младшего, 1533 год. Слева — Жан де Дентевиль, справа — ' +
+      'Жорж де Сельв, послы Франции при дворе Генриха Восьмого. Между ними стол с научными ' +
+      'приборами, глобусом и лютней: это символы знаний и искусств. А внизу, у самого пола, ' +
+      'растянут череп. Если смотреть сбоку, он превращается в человеческий череп — напоминание о ' +
+      'смерти, спрятанное среди земного великолепия.',
+    accent: '#c8b273'
+  },
+  {
+    id: 'apotheosis',
+    targetIndex: 2,
     title: 'Апофеоз войны',
     author: 'Василий Васильевич Верещагин',
     year: 1871,
@@ -59,7 +87,7 @@ window.PAINTINGS = [
   },
   {
     id: 'knight-crossroads',
-    targetIndex: 2,
+    targetIndex: 3,
     title: 'Витязь на распутье',
     author: 'Виктор Михайлович Васнецов',
     year: 1882,
@@ -85,7 +113,7 @@ window.PAINTINGS = [
   },
   {
     id: 'pollice-verso',
-    targetIndex: 3,
+    targetIndex: 4,
     title: 'Пальцы вниз (Pollice verso)',
     author: 'Жан-Леон Жером',
     year: 1872,
@@ -111,7 +139,7 @@ window.PAINTINGS = [
   },
   {
     id: 'shishkin',
-    targetIndex: 4,
+    targetIndex: 5,
     title: 'Утро в сосновом лесу',
     author: 'Иван Иванович Шишкин',
     year: 1889,
@@ -137,7 +165,7 @@ window.PAINTINGS = [
   },
   {
     id: 'two-crowns',
-    targetIndex: 5,
+    targetIndex: 6,
     title: 'Две короны',
     author: 'Фрэнк Дикси',
     year: 1900,
@@ -162,7 +190,7 @@ window.PAINTINGS = [
   },
   {
     id: 'vasnetsov',
-    targetIndex: 6,
+    targetIndex: 7,
     title: 'Богатыри',
     author: 'Виктор Михайлович Васнецов',
     year: 1898,
