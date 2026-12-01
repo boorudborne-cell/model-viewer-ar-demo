@@ -93,6 +93,16 @@ python -m http.server 8123
 | --- | --- |
 | ![Трекинг](docs/screenshots/04-tracking.png) | ![Мобильная версия](docs/screenshots/05-mobile.png) |
 
+## Публикация
+
+Опубликованная версия собрана на GitHub Pages из репозитория `model-viewer-ar-demo`
+(папка `ozhivshie-kartiny/`). После правок обновите копию и отправьте её в репозиторий:
+
+```bat
+robocopy "Курс.Проект\Курс.Проект.код" "ozhivshie-kartiny" /E /NFL /NDL /NJH /NJS /NP
+git add ozhivshie-kartiny && git commit -m "Update WebAR gallery" && git push
+```
+
 ## Пересборка мишеней
 
 Если репродукции меняются, обновите `targets/paintings.mind`:
