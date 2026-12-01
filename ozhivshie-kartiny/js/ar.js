@@ -198,21 +198,8 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
     return texture;
   }
 
-  const EFFECT_SETTINGS = {
-    sea: { color: 'rgba(150, 220, 255, 1)', count: 320, size: 0.028, spread: 0.9, speed: 0.12, drift: 0.22 },
-    forest: { color: 'rgba(255, 226, 170, 1)', count: 180, size: 0.060, spread: 1.0, speed: 0.05, drift: 0.12 },
-    epic: { color: 'rgba(255, 205, 90, 1)', count: 240, size: 0.018, spread: 0.85, speed: 0.10, drift: 0.18 },
-    sand: { color: 'rgba(214, 196, 168, 1)', count: 240, size: 0.045, spread: 1.0, speed: 0.06, drift: 0.28 },
-    arena: { color: 'rgba(255, 150, 90, 1)', count: 280, size: 0.022, spread: 0.9, speed: 0.16, drift: 0.25 }
-  };
-
-  const DEMO_COLORS = {
-    sea: '150,220,255',
-    forest: '255,226,170',
-    epic: '255,205,90',
-    sand: '214,196,168',
-    arena: '255,150,90'
-  };
+  // Общие настройки визуальных эффектов (js/effects.js)
+  const EFFECT_SETTINGS = window.GalleryEffects.SETTINGS;
 
   function createEffect(painting) {
     const cfg = EFFECT_SETTINGS[painting.effect] || EFFECT_SETTINGS.epic;
@@ -485,86 +472,11 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
      Демонстрационный режим (без камеры)
      ========================================================= */
 
-  const demoParticles = [];
-  let demoRaf = 0;
-  let demoSprite = null;
-
-  function makeDemoSprite(color) {
-    const size = 64;
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = size;
-    const ctx = canvas.getContext('2d');
-    const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-    grad.addColorStop(0, 'rgba(' + color + ',1)');
-    grad.addColorStop(0.35, 'rgba(' + color + ',.55)');
-    grad.addColorStop(1, 'rgba(' + color + ',0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
-    return canvas;
-  }
-
-  function spawnDemoParticles(painting) {
-    demoParticles.length = 0;
-    const cfg = EFFECT_SETTINGS[painting.effect] || EFFECT_SETTINGS.epic;
-    const soft = painting.effect === 'forest' || painting.effect === 'sand';
-    const count = prefersReduced ? 40 : Math.min(cfg.count, 160);
-    const color = DEMO_COLORS[painting.effect] || DEMO_COLORS.epic;
-    demoSprite = makeDemoSprite(color);
-    for (let i = 0; i < count; i++) {
-      demoParticles.push({
-        x: Math.random(),
-        y: Math.random(),
-        r: Math.random() * 2 + (soft ? 16 : 2.4),
-        v: cfg.speed * (Math.random() * 1.6 + 0.4),
-        p: Math.random() * Math.PI * 2,
-        a: Math.random() * 0.5 + 0.35
-      });
-    }
-  }
-
-  function drawDemo() {
-    const canvas = el.demoFx;
-    const ctx = canvas.getContext('2d');
-    const painting = PAINTINGS[state.demoIndex];
-    const w = canvas.width;
-    const h = canvas.height;
-    ctx.clearRect(0, 0, w, h);
-    ctx.globalCompositeOperation = 'lighter';
-
-    const effect = painting ? painting.effect : 'epic';
-    const soft = effect === 'forest' || effect === 'sand';
-    const falls = effect === 'sand';
-    const time = performance.now() / 1000;
-
-    demoParticles.forEach((p) => {
-      const phase = (time * p.v) % 1;
-      let y = falls ? p.y + phase : p.y - phase;
-      if (y < 0) y += 1;
-      if (y > 1) y -= 1;
-      const x = p.x + Math.sin(time * 0.8 + p.p) * (soft ? 0.02 : 0.008);
-      const radius = p.r * (soft ? 1.6 : 1);
-      let alpha;
-      if (soft) {
-        alpha = p.a * 0.35;
-      } else {
-        alpha = p.a * (0.6 + 0.4 * Math.sin(time * 2 + p.p));
-      }
-      ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-      if (demoSprite) {
-        ctx.drawImage(demoSprite, x * w - radius, y * h - radius, radius * 2, radius * 2);
-      }
-    });
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
-    demoRaf = requestAnimationFrame(drawDemo);
-  }
+  const demoField = new window.GalleryEffects.ParticleField(el.demoFx);
 
   function drawDemoPulse() {
     // короткая вспышка-подсветка при включении аудиогида
-    el.demoFx.animate(
-      [{ filter: 'brightness(1)' }, { filter: 'brightness(1.35)' }, { filter: 'brightness(1)' }],
-      { duration: 700, easing: 'ease-in-out' }
-    );
+    demoField.pulse();
   }
 
   function resizeDemoCanvas() {
@@ -582,9 +494,7 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
       - (controls ? controls.offsetHeight + 16 : 0);
     stage.style.setProperty('--demo-avail', Math.max(120, Math.round(avail)) + 'px');
 
-    const rect = el.demoImage.getBoundingClientRect();
-    el.demoFx.width = Math.max(1, Math.round(rect.width));
-    el.demoFx.height = Math.max(1, Math.round(rect.height));
+    demoField.resize();
   }
 
   function showDemo(index) {
@@ -610,9 +520,8 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
 
     const start = () => {
       resizeDemoCanvas();
-      spawnDemoParticles(painting);
-      cancelAnimationFrame(demoRaf);
-      drawDemo();
+      demoField.setEffect(painting.effect);
+      demoField.start();
     };
     if (el.demoImage.complete) start();
     else el.demoImage.onload = start;
@@ -622,7 +531,7 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
 
   function hideDemo() {
     state.demo = false;
-    cancelAnimationFrame(demoRaf);
+    demoField.stop();
     hide(el.demoStage);
     closeSheet();
     if (state.started) {

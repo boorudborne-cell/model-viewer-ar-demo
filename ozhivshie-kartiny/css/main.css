@@ -21,6 +21,8 @@
 
 * { box-sizing: border-box; }
 
+[hidden] { display: none !important; }
+
 html { scroll-behavior: smooth; }
 
 body.page {
@@ -308,15 +310,14 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; line-height: 1.15; mar
 
 .card__title { font-size: 24px; margin-bottom: 6px; }
 
-.card__meta { margin: 0 0 12px; color: var(--gold-soft); font-size: 13px; letter-spacing: .03em; }
+.card__meta { margin: 0; color: var(--gold-soft); font-size: 13px; letter-spacing: .03em; }
 
-.card__text { margin: 0 0 18px; color: var(--cream-dim); font-size: 15px; }
+a.card { text-decoration: none; color: inherit; }
 
-.card__actions { display: flex; gap: 10px; margin-top: auto; }
-
-.card__actions .btn { padding: 11px 18px; font-size: 13px; }
-
-.card__actions .card__guide { width: 100%; }
+a.card:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
 
 /* ---------- возможности ---------- */
 .features {
@@ -365,12 +366,129 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; line-height: 1.15; mar
 
 .site-footer__meta { color: rgba(195, 184, 163, .6); font-size: 12.5px; }
 
+/* ---------- страница картины ---------- */
+.painting {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: clamp(24px, 4vw, 56px);
+  align-items: start;
+  padding: clamp(24px, 4vw, 48px) clamp(18px, 4vw, 56px) clamp(40px, 6vw, 72px);
+}
+
+.painting__stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.painting__frame {
+  position: relative;
+  max-width: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #000;
+  box-shadow: var(--shadow);
+}
+
+.painting__frame img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 190px);
+  width: auto;
+  height: auto;
+}
+
+.painting__fx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.painting__fullscreen {
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, .03);
+  color: var(--cream-dim);
+  font: 500 13px/1 var(--sans);
+  cursor: pointer;
+}
+
+.painting__fullscreen:hover { color: var(--cream); background: rgba(200, 162, 74, .12); }
+
+.painting__frame:fullscreen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.painting__frame:fullscreen img {
+  max-width: 100vw;
+  max-height: 100vh;
+}
+
+.painting__info { max-width: 560px; }
+
+.painting__back {
+  display: inline-block;
+  margin-bottom: 18px;
+  color: var(--cream-dim);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.painting__back:hover { color: var(--gold-soft); }
+
+.painting__title { font-size: clamp(28px, 3.4vw, 44px); margin: 6px 0 8px; }
+
+.painting__author { margin: 0 0 20px; color: var(--gold-soft); font-size: 15px; }
+
+.painting__facts {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 22px;
+  padding: 16px 0;
+  border-top: 1px solid rgba(200, 162, 74, .18);
+  border-bottom: 1px solid rgba(200, 162, 74, .18);
+}
+
+.painting__facts div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; }
+
+.painting__facts dt { color: var(--cream-dim); font-size: 13px; }
+
+.painting__facts dd { margin: 0; font-size: 14.5px; }
+
+.painting__text { margin: 0 0 26px; color: var(--cream-dim); line-height: 1.65; }
+
+.painting__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 28px; }
+
+.painting__nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(200, 162, 74, .18);
+  font-size: 13.5px;
+}
+
+.painting__nav a { color: var(--gold-soft); text-decoration: none; }
+
+.painting__nav a:hover { color: var(--cream); }
+
 /* ---------- адаптив ---------- */
 @media (max-width: 900px) {
   .hero { grid-template-columns: 1fr; }
   .hero__art { order: -1; }
   .frame--hero { width: min(100%, 380px); transform: none; }
   .nav a:not(.nav__cta) { display: none; }
+  .painting { grid-template-columns: 1fr; }
+  .painting__frame img { max-height: none; }
+  .painting__info { max-width: none; }
 }
 
 @media (max-width: 560px) {
