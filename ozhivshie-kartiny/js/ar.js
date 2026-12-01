@@ -20,11 +20,21 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
   const params = new URLSearchParams(window.location.search);
   const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // ?target=N — картина, выбранная на лендинге или на странице мишеней
+  const requestedIndex = params.has('target') ? Number(params.get('target')) : NaN;
+  const preselected = Number.isInteger(requestedIndex) ? PAINTINGS[requestedIndex] : null;
+  const scanHint = preselected
+    ? 'Наведите камеру на «' + preselected.title + '»'
+    : 'Наведите камеру на репродукцию';
+
   const el = {
     root: document.getElementById('arRoot'),
     container: document.getElementById('arContainer'),
     status: document.getElementById('arStatus'),
     reticle: document.getElementById('reticle'),
+    selectedPainting: document.getElementById('selectedPainting'),
+    selectedThumb: document.getElementById('selectedThumb'),
+    selectedTitle: document.getElementById('selectedTitle'),
     sheet: document.getElementById('sheet'),
     sheetTitle: document.getElementById('sheetTitle'),
     sheetMeta: document.getElementById('sheetMeta'),
@@ -330,7 +340,7 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
     if (state.current !== painting) return;
     state.current = null;
     show(el.reticle);
-    setStatus('Наведите камеру на репродукцию');
+    setStatus(scanHint);
   }
 
   function composeShot(sourceCanvas) {
@@ -466,7 +476,7 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
     state.started = true;
     hideScreens();
     show(el.reticle);
-    setStatus('Наведите камеру на репродукцию');
+    setStatus(scanHint);
     startRenderLoop();
   }
 
@@ -602,7 +612,7 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
     closeSheet();
     if (state.started) {
       show(el.reticle);
-      setStatus('Наведите камеру на репродукцию');
+      setStatus(scanHint);
       startRenderLoop();
     } else {
       show(el.startScreen);
@@ -648,6 +658,16 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
 
   // Предзагрузка голосов синтеза речи (в некоторых браузерах они приходят асинхронно)
   if (window.speechSynthesis) window.speechSynthesis.getVoices();
+
+  // Карточка картины, выбранной на лендинге (кнопка «Оживить в AR»)
+  if (preselected) {
+    el.selectedThumb.src = preselected.thumb;
+    el.selectedThumb.alt = '«' + preselected.title + '»';
+    el.selectedTitle.textContent =
+      '«' + preselected.title + '», ' + preselected.author + ', ' + preselected.year;
+    show(el.selectedPainting);
+    setStatus(scanHint);
+  }
 
   // Автозапуск демо по ссылке ?demo=1
   if (params.get('demo') === '1') {
