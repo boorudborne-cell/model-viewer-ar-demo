@@ -190,7 +190,17 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
   const EFFECT_SETTINGS = {
     sea: { color: 'rgba(150, 220, 255, 1)', count: 320, size: 0.028, spread: 0.9, speed: 0.12, drift: 0.22 },
     forest: { color: 'rgba(255, 226, 170, 1)', count: 180, size: 0.060, spread: 1.0, speed: 0.05, drift: 0.12 },
-    epic: { color: 'rgba(255, 205, 90, 1)', count: 240, size: 0.018, spread: 0.85, speed: 0.10, drift: 0.18 }
+    epic: { color: 'rgba(255, 205, 90, 1)', count: 240, size: 0.018, spread: 0.85, speed: 0.10, drift: 0.18 },
+    sand: { color: 'rgba(214, 196, 168, 1)', count: 240, size: 0.045, spread: 1.0, speed: 0.06, drift: 0.28 },
+    arena: { color: 'rgba(255, 150, 90, 1)', count: 280, size: 0.022, spread: 0.9, speed: 0.16, drift: 0.25 }
+  };
+
+  const DEMO_COLORS = {
+    sea: '150,220,255',
+    forest: '255,226,170',
+    epic: '255,205,90',
+    sand: '214,196,168',
+    arena: '255,150,90'
   };
 
   function createEffect(painting) {
@@ -268,6 +278,12 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
         arr[i * 3] += cfg.drift * 0.0035;
         if (arr[i * 3] > 0.55) arr[i * 3] = -0.55;
         arr[i * 3 + 1] += Math.sin(time * 0.5 + seed) * 0.0006;
+      } else if (effect.painting.effect === 'sand') {
+        arr[i * 3] += cfg.drift * 0.004;
+        if (arr[i * 3] > 0.55) arr[i * 3] = -0.55;
+        arr[i * 3 + 1] -= cfg.speed * 0.008;
+        if (arr[i * 3 + 1] < -h * 0.55) arr[i * 3 + 1] = h * 0.55;
+        arr[i * 3 + 2] += Math.sin(time * 0.7 + seed) * 0.0004;
       } else {
         arr[i * 3 + 1] += cfg.speed * 0.006;
         if (arr[i * 3 + 1] > h * 0.55) arr[i * 3 + 1] = -h * 0.55;
@@ -277,7 +293,8 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
     pos.needsUpdate = true;
 
     // мерцание частиц
-    const base = effect.painting.effect === 'forest' ? 0.45 : 0.8;
+    const base = effect.painting.effect === 'forest' ? 0.45
+      : effect.painting.effect === 'sand' ? 0.6 : 0.8;
     effect.material.opacity = base + Math.sin(time * 2 + effect.seeds[0]) * 0.12;
   }
 
@@ -478,15 +495,15 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
   function spawnDemoParticles(painting) {
     demoParticles.length = 0;
     const cfg = EFFECT_SETTINGS[painting.effect] || EFFECT_SETTINGS.epic;
+    const soft = painting.effect === 'forest' || painting.effect === 'sand';
     const count = prefersReduced ? 40 : Math.min(cfg.count, 160);
-    const color = painting.effect === 'sea' ? '150,220,255'
-      : painting.effect === 'forest' ? '255,226,170' : '255,205,90';
+    const color = DEMO_COLORS[painting.effect] || DEMO_COLORS.epic;
     demoSprite = makeDemoSprite(color);
     for (let i = 0; i < count; i++) {
       demoParticles.push({
         x: Math.random(),
         y: Math.random(),
-        r: Math.random() * 2 + (painting.effect === 'forest' ? 16 : 2.4),
+        r: Math.random() * 2 + (soft ? 16 : 2.4),
         v: cfg.speed * (Math.random() * 1.6 + 0.4),
         p: Math.random() * Math.PI * 2,
         a: Math.random() * 0.5 + 0.35
@@ -504,15 +521,19 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
     ctx.globalCompositeOperation = 'lighter';
 
     const effect = painting ? painting.effect : 'epic';
+    const soft = effect === 'forest' || effect === 'sand';
+    const falls = effect === 'sand';
     const time = performance.now() / 1000;
 
     demoParticles.forEach((p) => {
-      let y = p.y - (time * p.v) % 1;
+      const phase = (time * p.v) % 1;
+      let y = falls ? p.y + phase : p.y - phase;
       if (y < 0) y += 1;
-      const x = p.x + Math.sin(time * 0.8 + p.p) * (effect === 'forest' ? 0.02 : 0.008);
-      const radius = p.r * (effect === 'forest' ? 1.6 : 1);
+      if (y > 1) y -= 1;
+      const x = p.x + Math.sin(time * 0.8 + p.p) * (soft ? 0.02 : 0.008);
+      const radius = p.r * (soft ? 1.6 : 1);
       let alpha;
-      if (effect === 'forest') {
+      if (soft) {
         alpha = p.a * 0.35;
       } else {
         alpha = p.a * (0.6 + 0.4 * Math.sin(time * 2 + p.p));

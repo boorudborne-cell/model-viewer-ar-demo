@@ -4,8 +4,8 @@
 Студент: Зимин Егор Алексеевич, группа ИКБО-30-24, РТУ МИРЭА, 2026.
 
 Приложение распознаёт репродукции картин в экспозиции через камеру смартфона и накладывает
-поверх них анимированный слой: туман в сосновом бору, движение воды, золотые искры былин.
-Дополнительно доступны карточка экспоната, аудиогид и сохранение снимка.
+поверх них анимированный слой: туман в сосновом бору, движение воды, песчаную дымку, золотые
+искры былин. Дополнительно доступны карточка экспоната, аудиогид и сохранение снимка.
 
 **Опубликованная версия:** https://boorudborne-cell.github.io/model-viewer-ar-demo/ozhivshie-kartiny/
 
@@ -14,7 +14,7 @@
 ## Возможности
 
 - **Трекинг изображений** без установки приложения — достаточно браузера Chrome/Safari.
-- **Три экспоната** с индивидуальными визуальными эффектами (Three.js, системы частиц и свечение).
+- **Семь экспонатов** с индивидуальными визуальными эффектами (Three.js, системы частиц и свечение).
 - **Карточка экспоната** с названием, автором, годом, техникой и описанием.
 - **Аудиогид** на основе Web Speech API (русский голос браузера).
 - **Снимок**: композит кадра камеры и AR-слоя сохраняется в PNG.
@@ -129,7 +129,11 @@ node scripts/build-targets.mjs assets/paintings targets/paintings.mind
 Репродукции находятся в общественном достоянии и загружены с Wikimedia Commons:
 
 - И. К. Айвазовский, «Девятый вал» (1850) — [файл](https://commons.wikimedia.org/wiki/File:The_Ninth_Wave,_Ivan_Aivazovsky,_1850.jpg)
+- В. В. Верещагин, «Апофеоз войны» (1871) — [файл](https://commons.wikimedia.org/wiki/File:Vasily_Vereshchagin_-_Апофеоз_войны_-_Google_Art_Project.jpg)
+- В. М. Васнецов, «Витязь на распутье» (1882) — [файл](https://commons.wikimedia.org/wiki/File:Victor_Vasnetsov_-_Knight_at_the_Crossroads_-_Google_Art_Project.jpg)
+- Ж.-Л. Жером, «Pollice verso» (1872) — [файл](https://commons.wikimedia.org/wiki/File:Jean-Leon_Gerome_Pollice_Verso.jpg)
 - И. И. Шишкин, «Утро в сосновом лесу» (1889) — [файл](https://commons.wikimedia.org/wiki/File:Utro_v_sosnovom_lesu.jpg)
+- Ф. Дикси, «Две короны» (1900) — [файл](https://commons.wikimedia.org/wiki/File:Sir_Frank_Dicksee_-_The_Two_Crowns_-_Google_Art_Project.jpg)
 - В. М. Васнецов, «Богатыри» (1898) — [файл](https://commons.wikimedia.org/wiki/File:1898_Vasnetsov_Bogatyrs_anagoria.JPG)
 
 ## Документация
