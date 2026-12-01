@@ -4,12 +4,11 @@
  * Логика:
  *  1. Пользователь нажимает «Начать» — создаётся сцена MindAR + Three.js.
  *  2. Для каждой репродукции добавляется якорь (anchor) с эффектом:
- *     рамка-свечение, система частиц и объёмная сцена из слоёв.
- *  3. При распознавании картина «разбирается» на горизонтальные слои,
- *     поднятые над полотном на разную глубину: при движении камеры слои
- *     смещаются друг относительно друга, как в книге-панораме.
- *  4. Карточка экспоната, аудиогид и снимок (композит камеры и WebGL-слоя).
- *  5. Если камера недоступна — демонстрационный режим с 2D-эффектом.
+ *     рамка-свечение и система частиц, подобранная под сюжет картины.
+ *  3. При распознавании показывается карточка экспоната, доступны
+ *     аудиогид (Web Speech API) и снимок (композит камеры и WebGL-слоя).
+ *  4. Если камера недоступна — демонстрационный режим с тем же эффектом
+ *     поверх статичного изображения.
  */
 import * as THREE from 'three';
 import { MindARThree } from '../vendor/mindar-image-three.prod.js';
@@ -22,7 +21,7 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
   const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ?target=N — картина, выбранная на лендинге или на странице мишеней
-  const requestedIndex = params.has('target') ? Number(params.get('target')) : null;
+  const requestedIndex = params.has('target') ? Number(params.get('target')) : NaN;
   const preselected = Number.isInteger(requestedIndex) ? PAINTINGS[requestedIndex] : null;
   const scanHint = preselected
     ? 'Наведите камеру на «' + preselected.title + '»'
@@ -73,8 +72,7 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
     sheetTimer: 0,
     captureRequested: false,
     speech: null,
-    toastTimer: 0,
-    time: 0
+    toastTimer: 0
   };
 
   /* =========================================================
@@ -203,160 +201,6 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
   // Общие настройки визуальных эффектов (js/effects.js)
   const EFFECT_SETTINGS = window.GalleryEffects.SETTINGS;
 
-  function setSRGB(texture) {
-    if ('colorSpace' in texture && THREE.SRGBColorSpace) texture.colorSpace = THREE.SRGBColorSpace;
-    else if ('encoding' in texture && THREE.sRGBEncoding) texture.encoding = THREE.sRGBEncoding;
-    return texture;
-  }
-
-  /** Загрузка изображения с ограничением размера текстуры. */
-  function loadPicture(url, maxWidth) {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => {
-        const max = maxWidth || 1024;
-        if (img.width <= max) {
-          resolve(img);
-          return;
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = max;
-        canvas.height = Math.round(img.height * max / img.width);
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas);
-      };
-      img.onerror = reject;
-      img.src = url;
-    });
-  }
-
-  /**
-   * Объёмная сцена «слоями»: картина раскладывается на три тональных слоя
-   * (светлый — даль, средний — середина, тёмный — передний план). Каждый
-   * слой — вырезанный по силуэту фрагмент, поднятый над полотном на свою
-   * глубину; вместе они складываются в исходную картину. При движении
-   * камеры слои смещаются друг относительно друга, как в книге-панораме.
-   */
-  function setSRGB(texture) {
-    if ('colorSpace' in texture && THREE.SRGBColorSpace) texture.colorSpace = THREE.SRGBColorSpace;
-    else if ('encoding' in texture && THREE.sRGBEncoding) texture.encoding = THREE.sRGBEncoding;
-    return texture;
-  }
-
-  /** Загрузка изображения с ограничением размера текстуры. */
-  function loadPicture(url, maxWidth) {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => {
-        const max = maxWidth || 1024;
-        if (img.width <= max) {
-          resolve(img);
-          return;
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = max;
-        canvas.height = Math.round(img.height * max / img.width);
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas);
-      };
-      img.onerror = reject;
-      img.src = url;
-    });
-  }
-
-  /**
-   * Разбирает картину на слои по яркости. Слои не перекрываются:
-   * каждый пиксель попадает ровно в один слой, поэтому в сумме они дают
-   * исходное изображение без «двоения».
-   */
-  function makeTonalLayers(source, bands) {
-    const w = source.width;
-    const h = source.height;
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d');
-    ctx.drawImage(source, 0, 0);
-    const pixels = ctx.getImageData(0, 0, w, h).data;
-
-    const buffers = [];
-    for (let b = 0; b < bands; b++) {
-      buffers.push(new ImageData(w, h));
-    }
-
-    for (let i = 0; i < pixels.length; i += 4) {
-      const lum = (pixels[i] * 0.299 + pixels[i + 1] * 0.587 + pixels[i + 2] * 0.114) / 255;
-      const band = Math.min(bands - 1, Math.floor(lum * bands));
-      const target = buffers[band].data;
-      target[i] = pixels[i];
-      target[i + 1] = pixels[i + 1];
-      target[i + 2] = pixels[i + 2];
-      target[i + 3] = 255;
-    }
-
-    return buffers.map((buffer) => {
-      const layerCanvas = document.createElement('canvas');
-      layerCanvas.width = w;
-      layerCanvas.height = h;
-      layerCanvas.getContext('2d').putImageData(buffer, 0, 0);
-      return layerCanvas;
-    });
-  }
-
-  function ensureDiorama(effect) {
-    if (effect.diorama) return effect.diorama;
-
-    const painting = effect.painting;
-    const h = effect.height;
-    const BANDS = 3;
-    const DEPTHS = [0.0, 0.034, 0.068]; // светлый, средний, тёмный
-
-    effect.diorama = loadPicture(painting.image, 1024).then((source) => {
-      const canvases = makeTonalLayers(source, BANDS);
-
-      // «светлый» слой остаётся на полотне, остальные поднимаются
-      canvases.forEach((layerCanvas, index) => {
-        const texture = setSRGB(new THREE.CanvasTexture(layerCanvas));
-        const material = new THREE.MeshBasicMaterial({
-          map: texture,
-          transparent: true,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-          toneMapped: false
-        });
-        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, h), material);
-        const z = DEPTHS[index];
-        mesh.position.z = z;
-        mesh.renderOrder = 1 + index;
-        effect.group.add(mesh);
-        effect.layers.push({ mesh: mesh, baseZ: z, phase: index * 1.7 });
-
-        // тёмный силуэт-тень под слоем
-        if (index > 0) {
-          const shadow = new THREE.Mesh(
-            new THREE.PlaneGeometry(1, h),
-            new THREE.MeshBasicMaterial({
-              map: texture,
-              color: 0x000000,
-              transparent: true,
-              opacity: 0.45,
-              depthWrite: false,
-              toneMapped: false
-            })
-          );
-          shadow.position.set(0.012, -0.016, Math.max(0.002, z - 0.005));
-          shadow.renderOrder = index;
-          effect.group.add(shadow);
-          effect.layers[effect.layers.length - 1].shadow = shadow;
-        }
-      });
-
-      return true;
-    });
-
-    return effect.diorama;
-  }
-
   function createEffect(painting) {
     const cfg = EFFECT_SETTINGS[painting.effect] || EFFECT_SETTINGS.epic;
     const h = 1 / painting.aspect;
@@ -372,8 +216,7 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
         depthWrite: false
       })
     );
-    frame.position.z = 0.062;
-    frame.renderOrder = 4;
+    frame.position.z = 0.004;
     group.add(frame);
 
     const sprite = makeGlowTexture(cfg.color);
@@ -402,7 +245,6 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
     });
 
     const points = new THREE.Points(geometry, material);
-    points.renderOrder = 5;
     group.add(points);
 
     return {
@@ -413,10 +255,7 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
       geometry: geometry,
       seeds: seeds,
       config: cfg,
-      height: h,
-      layers: [],
-      diorama: null,
-      revealAt: null
+      height: h
     };
   }
 
@@ -455,41 +294,13 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
     const base = effect.painting.effect === 'forest' ? 0.45
       : effect.painting.effect === 'sand' ? 0.6 : 0.8;
     effect.material.opacity = base + Math.sin(time * 2 + effect.seeds[0]) * 0.12;
-
-    // выдвижение слоёв и компенсация перспективы
-    if (effect.layers.length) {
-      const since = effect.revealAt == null ? 1
-        : Math.min(1, Math.max(0, (time - effect.revealAt) / 0.9));
-      const reveal = 1 - Math.pow(1 - since, 3);
-      const depth = effect.depth || 1;
-      for (let i = 0; i < effect.layers.length; i++) {
-        const layer = effect.layers[i];
-        const float = Math.sin(time * 0.7 + layer.phase) * 0.002;
-        const z = (layer.baseZ + float) * reveal;
-        layer.mesh.position.z = z;
-        const scale = Math.max(0.7, Math.min(1, 1 - z / depth));
-        layer.mesh.scale.set(scale, scale, 1);
-        if (layer.shadow) {
-          layer.shadow.position.z = Math.max(0.0015, z - 0.005);
-          layer.shadow.scale.set(scale, scale, 1);
-        }
-      }
-    }
-  }
-
-  const depthVector = new THREE.Vector3();
-
-  function measureDepth(effect, camera) {
-    effect.group.getWorldPosition(depthVector);
-    depthVector.applyMatrix4(camera.matrixWorldInverse);
-    effect.depth = Math.max(0.35, -depthVector.z);
   }
 
   function buildScene() {
     const mindar = state.mindar;
 
-    mindar.scene.add(new THREE.AmbientLight(0xffffff, 0.7));
-    const light = new THREE.DirectionalLight(0xfff3dc, 1.05);
+    mindar.scene.add(new THREE.AmbientLight(0xffffff, 1.05));
+    const light = new THREE.DirectionalLight(0xfff3dc, 0.9);
     light.position.set(0.4, 1, 1.2);
     mindar.scene.add(light);
 
@@ -511,14 +322,6 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
     setStatus('Распознано: «' + painting.title + '»');
     openSheet(painting);
     if (navigator.vibrate) navigator.vibrate(50);
-
-    // объёмная сцена строится при первом распознавании, затем просто «выезжает»
-    const effect = state.effects.find((e) => e.painting === painting);
-    if (effect) {
-      ensureDiorama(effect)
-        .then(() => { effect.revealAt = state.time || 0; })
-        .catch(() => {});
-    }
   }
 
   function onTargetLost(painting) {
@@ -606,9 +409,7 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
 
     renderer.setAnimationLoop(() => {
       const t = clock.getElapsedTime();
-      state.time = t;
       for (let i = 0; i < state.effects.length; i++) {
-        measureDepth(state.effects[i], camera);
         updateEffect(state.effects[i], t);
       }
       renderer.render(scene, camera);
@@ -792,7 +593,4 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
   if (params.get('demo') === '1') {
     showDemo(Number(params.get('target')) || 0);
   }
-
-  // отладочный доступ к сцене (используется при проверке)
-  window.__arState = state;
 })();
