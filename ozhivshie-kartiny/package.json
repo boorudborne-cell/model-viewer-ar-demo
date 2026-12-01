@@ -1,0 +1,14 @@
+{
+  "name": "ozhivshie-kartiny",
+  "version": "1.0.0",
+  "private": true,
+  "description": "WebAR-приложение «Ожившие картины» для художественной галереи",
+  "type": "module",
+  "scripts": {
+    "start": "python -m http.server 8123",
+    "build:targets": "node scripts/build-targets.mjs assets/paintings targets/paintings.mind"
+  },
+  "devDependencies": {
+    "mind-ar": "^1.2.5"
+  }
+}
