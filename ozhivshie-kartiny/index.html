@@ -17,27 +17,23 @@
       <span class="logo__text">Ожившие<br>картины</span>
     </a>
     <nav class="nav" aria-label="Основная навигация">
-      <a href="#how">Как это работает</a>
+      <a href="#how" id="howLink">Как это работает</a>
       <a href="#collection">Коллекция</a>
       <a href="#mechanics">Технологии</a>
-      <a class="nav__cta" href="ar.html">Открыть AR</a>
+      <a class="nav__cta" id="headerCta" href="ar.html" hidden>Оживить в AR</a>
     </nav>
   </header>
 
   <main>
     <section class="hero">
       <div class="hero__inner">
-        <p class="eyebrow">WebAR · Галерея · Без установки приложений</p>
-        <h1 class="hero__title">Наведите&nbsp;камеру&nbsp;—<br>и&nbsp;картина&nbsp;оживёт</h1>
-        <p class="hero__lead">
+        <p class="eyebrow" id="heroEyebrow">WebAR · Галерея · Без установки приложений</p>
+        <h1 class="hero__title" id="heroTitle">Наведите&nbsp;камеру&nbsp;—<br>и&nbsp;картина&nbsp;оживёт</h1>
+        <p class="hero__lead" id="heroLead">
           «Ожившие картины» распознают репродукцию в экспозиции и накладывают поверх неё
           движущийся слой: туман в сосновом бору, поднимающуюся воду, песчаную дымку,
           золотые искры былин. Работает прямо в браузере телефона.
         </p>
-        <div class="hero__actions">
-          <a class="btn btn--gold" href="ar.html">Запустить AR</a>
-          <a class="btn btn--ghost" href="#collection">Смотреть коллекцию</a>
-        </div>
         <p class="support-note" id="supportNote" hidden></p>
       </div>
       <div class="hero__art" aria-hidden="true">
@@ -48,7 +44,7 @@
       </div>
     </section>
 
-    <section class="section" id="how">
+    <section class="section" id="how" hidden>
       <div class="section__head">
         <p class="eyebrow">Инструкция</p>
         <h2>Три шага до «ожившей» картины</h2>
@@ -56,18 +52,18 @@
       <ol class="steps">
         <li class="step">
           <span class="step__num">01</span>
-          <h3>Откройте приложение</h3>
-          <p>Перейдите на страницу AR в браузере смартфона — Chrome или Safari. Устанавливать ничего не нужно.</p>
+          <h3>Нажмите «Оживить в AR»</h3>
+          <p>Кнопка в правом верхнем углу открывает камеру. Устанавливать приложение не нужно.</p>
         </li>
         <li class="step">
           <span class="step__num">02</span>
           <h3>Разрешите камеру</h3>
-          <p>Нажмите «Начать» и подтвердите доступ к камере. Приложение загрузит базу репродукций.</p>
+          <p>Подтвердите доступ к камере. Приложение загрузит базу репродукций галереи.</p>
         </li>
         <li class="step">
           <span class="step__num">03</span>
           <h3>Наведите на картину</h3>
-          <p>Держите телефон на расстоянии 1–1,5 м, чтобы картина целиком попала в кадр. Появится анимация и аудиогид.</p>
+          <p>Держите телефон на расстоянии 1–1,5 м, чтобы картина целиком попала в кадр. Появится анимация, карточка и аудиогид.</p>
         </li>
       </ol>
     </section>
@@ -75,8 +71,8 @@
     <section class="section section--collection" id="collection">
       <div class="section__head">
         <p class="eyebrow">Коллекция</p>
-        <h2>Восемь экспонатов с дополненной реальностью</h2>
-        <p class="section__lead">Репродукции можно распечатать или открыть на планшете — приложение распознаёт их в любом масштабе.</p>
+        <h2>Восемь экспонатов коллекции</h2>
+        <p class="section__lead" id="collectionLead">Репродукции можно распечатать или открыть на планшете — приложение распознаёт их в любом масштабе.</p>
       </div>
       <div class="cards" id="cards" role="list"></div>
     </section>
@@ -105,21 +101,14 @@
         </article>
       </div>
     </section>
-
-    <section class="cta-band">
-      <div>
-        <h2>Попробуйте прямо сейчас</h2>
-        <p>Откройте AR-режим и наведите камеру на любую из репродукций коллекции.</p>
-      </div>
-      <div class="cta-band__actions">
-        <a class="btn btn--gold" href="ar.html">Открыть AR</a>
-        <a class="btn btn--ghost" href="targets.html">Мишени для демонстрации</a>
-      </div>
-    </section>
   </main>
 
   <footer class="site-footer">
     <p>«Ожившие картины» — WebAR-приложение для художественной галереи.</p>
+    <nav class="site-footer__links" aria-label="Дополнительно">
+      <a href="targets.html">Мишени для демонстрации</a>
+      <a href="ar.html?demo=1" id="demoLink" hidden>Демо-режим AR</a>
+    </nav>
     <p class="site-footer__meta">Курсовой проект · Зимин Егор Алексеевич · ИКБО-30-24 · РТУ МИРЭА, 2026</p>
   </footer>
 

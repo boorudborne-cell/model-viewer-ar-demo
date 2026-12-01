@@ -163,13 +163,11 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; line-height: 1.15; mar
 }
 
 .hero__lead {
-  margin: 0 0 30px;
+  margin: 0 0 18px;
   max-width: 54ch;
   color: var(--cream-dim);
   font-size: clamp(16px, 1.5vw, 19px);
 }
-
-.hero__actions { display: flex; flex-wrap: wrap; gap: 14px; }
 
 .support-note {
   margin: 18px 0 0;
@@ -318,6 +316,8 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; line-height: 1.15; mar
 
 .card__actions .btn { padding: 11px 18px; font-size: 13px; }
 
+.card__actions .card__guide { width: 100%; }
+
 /* ---------- возможности ---------- */
 .features {
   display: grid;
@@ -335,28 +335,6 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; line-height: 1.15; mar
 
 .feature p { margin: 0; color: var(--cream-dim); font-size: 15px; }
 
-/* ---------- полоса призыва ---------- */
-.cta-band {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  margin: 0 clamp(18px, 4vw, 56px) clamp(40px, 6vw, 80px);
-  padding: clamp(26px, 4vw, 44px);
-  background:
-    radial-gradient(circle at 15% 20%, rgba(200, 162, 74, .18), transparent 55%),
-    var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 22px;
-}
-
-.cta-band h2 { font-size: clamp(24px, 2.8vw, 34px); margin-bottom: 8px; }
-
-.cta-band p { margin: 0; color: var(--cream-dim); }
-
-.cta-band__actions { display: flex; flex-wrap: wrap; gap: 12px; }
-
 /* ---------- подвал ---------- */
 .site-footer {
   padding: 30px clamp(18px, 4vw, 56px) 40px;
@@ -366,6 +344,24 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; line-height: 1.15; mar
 }
 
 .site-footer p { margin: 0 0 6px; }
+
+.site-footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin: 0 0 10px;
+}
+
+.site-footer__links a {
+  color: var(--gold-soft);
+  font-size: 13.5px;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(200, 162, 74, .35);
+}
+
+.site-footer__links a:hover, .site-footer__links a:focus-visible { border-color: var(--gold); }
+
+.site-footer__links a[hidden] { display: none; }
 
 .site-footer__meta { color: rgba(195, 184, 163, .6); font-size: 12.5px; }
 

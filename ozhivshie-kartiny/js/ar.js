@@ -54,7 +54,6 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
     demoPrev: document.getElementById('demoPrev'),
     demoNext: document.getElementById('demoNext'),
     demoExit: document.getElementById('demoExit'),
-    demoBtn: document.getElementById('demoBtn'),
     helpBtn: document.getElementById('helpBtn'),
     errorScreen: document.getElementById('errorScreen'),
     errorText: document.getElementById('errorText'),
@@ -643,10 +642,6 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
 
   el.demoStartBtn.addEventListener('click', () => showDemo(Number(params.get('target')) || 0));
   el.errorDemoBtn.addEventListener('click', () => showDemo(0));
-  el.demoBtn.addEventListener('click', () => {
-    if (state.demo) hideDemo();
-    else showDemo(Number(params.get('target')) || 0);
-  });
 
   el.demoPrev.addEventListener('click', () => showDemo(state.demoIndex - 1));
   el.demoNext.addEventListener('click', () => showDemo(state.demoIndex + 1));
