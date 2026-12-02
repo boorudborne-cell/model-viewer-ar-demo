@@ -399,14 +399,6 @@ a.card:focus-visible {
   height: auto;
 }
 
-.painting__fx {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
 .painting__fullscreen {
   padding: 9px 18px;
   border-radius: 999px;

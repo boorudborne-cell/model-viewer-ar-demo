@@ -1,5 +1,6 @@
 /**
- * Страница картины: крупное полотно, анимация, описание, аудиогид.
+ * Страница картины: крупное полотно, описание, аудиогид.
+ * Анимация полотна живёт только в AR-режиме (лентикулярный эффект).
  * Параметр запроса: painting.html?id=<id из data.js>
  */
 (function () {
@@ -18,8 +19,6 @@
   }
 
   const image = $('paintingImage');
-  const canvas = $('paintingFx');
-  const field = new window.GalleryEffects.ParticleField(canvas);
   let speech = null;
 
   document.title = '«' + painting.title + '» — Ожившие картины';
@@ -36,18 +35,6 @@
   image.src = painting.image;
   image.alt = '«' + painting.title + '» — ' + painting.author;
 
-  /* ---------- анимация ---------- */
-
-  function startEffect() {
-    field.setEffect(painting.effect);
-    field.start();
-  }
-
-  if (image.complete && image.naturalWidth) startEffect();
-  else image.addEventListener('load', startEffect, { once: true });
-
-  window.addEventListener('resize', () => field.resize());
-
   /* ---------- полный экран ---------- */
 
   const frame = $('paintingFrame');
@@ -61,7 +48,6 @@
     });
     document.addEventListener('fullscreenchange', () => {
       fullscreenBtn.textContent = document.fullscreenElement ? 'Выйти из полного экрана' : 'На весь экран';
-      window.setTimeout(() => field.resize(), 120);
     });
   }
 
@@ -94,7 +80,6 @@
     speech = utterance;
     guideBtn.textContent = '■ Остановить';
     window.speechSynthesis.speak(utterance);
-    field.pulse();
   });
 
   window.addEventListener('pagehide', stopSpeech);

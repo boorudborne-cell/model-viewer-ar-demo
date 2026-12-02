@@ -122,6 +122,7 @@ window.PAINTINGS = [
     museum: 'Художественный музей Финикса, Аризона',
     image: 'assets/paintings/pollice-verso.jpg',
     thumb: 'assets/thumbs/pollice-verso.jpg',
+    depth: 'assets/depth/pollice-verso.png',
     aspect: 1280 / 860,
     effect: 'arena',
     short: 'Побеждённый гладиатор и жест толпы: пальцы вниз.',

@@ -4,7 +4,8 @@
  * Логика:
  *  1. Пользователь нажимает «Начать» — создаётся сцена MindAR + Three.js.
  *  2. Для каждой репродукции добавляется якорь (anchor) с эффектом:
- *     рамка-свечение и система частиц, подобранная под сюжет картины.
+ *     полотно с лентикулярным объёмом (при наличии карты глубины),
+ *     рамка-свечение и частицы, собранные в рамку вокруг полотна.
  *  3. При распознавании показывается карточка экспоната, доступны
  *     аудиогид (Web Speech API) и снимок (композит камеры и WebGL-слоя).
  *  4. Если камера недоступна — демонстрационный режим с тем же эффектом
@@ -12,6 +13,9 @@
  */
 import * as THREE from 'three';
 import { MindARThree } from '../vendor/mindar-image-three.prod.js';
+import {
+  createLenticular, createPlainPlane, createParticleFrame, updateParticleFrame
+} from './lenticular.js';
 
 (function () {
   'use strict';
@@ -48,8 +52,7 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
     loadingScreen: document.getElementById('loadingScreen'),
     loadingText: document.getElementById('loadingText'),
     demoStage: document.getElementById('demoStage'),
-    demoImage: document.getElementById('demoImage'),
-    demoFx: document.getElementById('demoFx'),
+    demoGl: document.getElementById('demoGl'),
     demoCaption: document.getElementById('demoCaption'),
     demoPrev: document.getElementById('demoPrev'),
     demoNext: document.getElementById('demoNext'),
@@ -162,22 +165,6 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
      MindAR + Three.js
      ========================================================= */
 
-  function makeGlowTexture(color) {
-    const size = 256;
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = size;
-    const ctx = canvas.getContext('2d');
-    const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-    grad.addColorStop(0, color);
-    grad.addColorStop(0.45, color.replace('1)', '0.55)'));
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.needsUpdate = true;
-    return texture;
-  }
-
   function makeFrameTexture(accent) {
     const size = 512;
     const canvas = document.createElement('canvas');
@@ -219,81 +206,57 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
     frame.position.z = 0.004;
     group.add(frame);
 
-    const sprite = makeGlowTexture(cfg.color);
-    const count = prefersReduced ? Math.round(cfg.count / 3) : cfg.count;
-    const positions = new Float32Array(count * 3);
-    const seeds = new Float32Array(count);
+    const particleFrame = createParticleFrame(cfg, h, prefersReduced);
+    group.add(particleFrame.points);
 
-    for (let i = 0; i < count; i++) {
-      positions[i * 3] = (Math.random() - 0.5) * cfg.spread;
-      positions[i * 3 + 1] = (Math.random() - 0.5) * h * 1.05;
-      positions[i * 3 + 2] = (Math.random() - 0.5) * 0.18 + 0.02;
-      seeds[i] = Math.random() * Math.PI * 2;
-    }
-
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-
-    const material = new THREE.PointsMaterial({
-      size: cfg.size,
-      map: sprite,
-      transparent: true,
-      opacity: 0.85,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      color: 0xffffff
-    });
-
-    const points = new THREE.Points(geometry, material);
-    group.add(points);
-
-    return {
+    const effect = {
       painting: painting,
       group: group,
-      points: points,
-      material: material,
-      geometry: geometry,
-      seeds: seeds,
+      frame: particleFrame,
       config: cfg,
-      height: h
+      height: h,
+      anchor: null,
+      lenticular: null,
+      tilt: new THREE.Vector2(0, 0)
     };
+
+    // Полотно поверх мишени: с лентикулярным объёмом при наличии карты
+    // глубины, иначе обычная плоскость. Частицы остаются рамкой вокруг.
+    const build = painting.depth ? createLenticular(painting) : createPlainPlane(painting);
+    build.then((plane) => {
+      plane.mesh.position.z = 0.001;
+      group.add(plane.mesh);
+      if (plane.uniforms) effect.lenticular = plane;
+    }).catch((error) => {
+      console.warn('Не удалось загрузить полотно «' + painting.title + '»', error);
+    });
+
+    return effect;
   }
 
-  function updateEffect(effect, time) {
-    const pos = effect.geometry.attributes.position;
-    const arr = pos.array;
-    const cfg = effect.config;
-    const h = effect.height;
-    const count = arr.length / 3;
+  const _camPos = new THREE.Vector3();
 
-    for (let i = 0; i < count; i++) {
-      const seed = effect.seeds[i];
-      if (effect.painting.effect === 'sea') {
-        arr[i * 3 + 1] += cfg.speed * 0.012;
-        if (arr[i * 3 + 1] > h * 0.55) arr[i * 3 + 1] = -h * 0.55;
-        arr[i * 3] += Math.sin(time * 1.4 + seed) * 0.0012;
-      } else if (effect.painting.effect === 'forest') {
-        arr[i * 3] += cfg.drift * 0.0035;
-        if (arr[i * 3] > 0.55) arr[i * 3] = -0.55;
-        arr[i * 3 + 1] += Math.sin(time * 0.5 + seed) * 0.0006;
-      } else if (effect.painting.effect === 'sand') {
-        arr[i * 3] += cfg.drift * 0.004;
-        if (arr[i * 3] > 0.55) arr[i * 3] = -0.55;
-        arr[i * 3 + 1] -= cfg.speed * 0.008;
-        if (arr[i * 3 + 1] < -h * 0.55) arr[i * 3 + 1] = h * 0.55;
-        arr[i * 3 + 2] += Math.sin(time * 0.7 + seed) * 0.0004;
-      } else {
-        arr[i * 3 + 1] += cfg.speed * 0.006;
-        if (arr[i * 3 + 1] > h * 0.55) arr[i * 3 + 1] = -h * 0.55;
-        arr[i * 3] += Math.cos(time * 1.1 + seed) * 0.0009;
-      }
-    }
-    pos.needsUpdate = true;
+  function updateEffect(effect, time, dt, camera) {
+    updateParticleFrame(effect.frame, time, dt);
 
-    // мерцание частиц
-    const base = effect.painting.effect === 'forest' ? 0.45
-      : effect.painting.effect === 'sand' ? 0.6 : 0.8;
-    effect.material.opacity = base + Math.sin(time * 2 + effect.seeds[0]) * 0.12;
+    if (!effect.lenticular || !effect.anchor || !camera) return;
+
+    // наклон камеры в локальных координатах мишени → сглаженный параллакс
+    effect.anchor.group.updateWorldMatrix(true, false);
+    camera.getWorldPosition(_camPos);
+    effect.anchor.group.worldToLocal(_camPos);
+    const z = Math.max(0.35, _camPos.z);
+    const tx = THREE.MathUtils.clamp(_camPos.x / z, -0.7, 0.7);
+    const ty = THREE.MathUtils.clamp(_camPos.y / z, -0.7, 0.7);
+    effect.tilt.x += (tx - effect.tilt.x) * 0.08;
+    effect.tilt.y += (ty - effect.tilt.y) * 0.08;
+
+    const u = effect.lenticular.uniforms;
+    u.uTilt.value.set(
+      effect.tilt.x + Math.sin(time * 0.45) * 0.05,
+      effect.tilt.y + Math.cos(time * 0.33) * 0.035
+    );
+    u.uTime.value = time;
   }
 
   function buildScene() {
@@ -307,6 +270,7 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
     PAINTINGS.forEach((painting) => {
       const anchor = mindar.addAnchor(painting.targetIndex);
       const effect = createEffect(painting);
+      effect.anchor = anchor;
       anchor.group.add(effect.group);
 
       anchor.onTargetFound = () => onTargetFound(painting);
@@ -331,12 +295,7 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
     setStatus(scanHint);
   }
 
-  function composeShot(sourceCanvas) {
-    const rendererCanvas = state.mindar
-      ? state.mindar.renderer.domElement
-      : sourceCanvas;
-    const video = state.mindar ? state.mindar.video : null;
-
+  function composeShot(rendererCanvas, video) {
     const width = rendererCanvas.width;
     const height = rendererCanvas.height;
     const out = document.createElement('canvas');
@@ -380,21 +339,9 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
       toast('Сначала наведите камеру на картину');
       return;
     }
-    let canvas;
-    if (state.demo) {
-      // снимок демо-сцены: изображение + эффекты
-      const img = el.demoImage;
-      const fx = el.demoFx;
-      const base = document.createElement('canvas');
-      base.width = img.naturalWidth || 1280;
-      base.height = img.naturalHeight || 845;
-      const bctx = base.getContext('2d');
-      bctx.drawImage(img, 0, 0, base.width, base.height);
-      bctx.drawImage(fx, 0, 0, base.width, base.height);
-      canvas = base;
-    } else {
-      canvas = composeShot();
-    }
+    const canvas = state.demo
+      ? composeShot(demo.renderer.domElement, null)
+      : composeShot(state.mindar.renderer.domElement, state.mindar.video);
     const link = document.createElement('a');
     link.download = 'ozhivshie-kartiny-' + painting.id + '.png';
     link.href = canvas.toDataURL('image/png');
@@ -408,15 +355,16 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
     const { scene, camera } = state.mindar;
 
     renderer.setAnimationLoop(() => {
-      const t = clock.getElapsedTime();
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
       for (let i = 0; i < state.effects.length; i++) {
-        updateEffect(state.effects[i], t);
+        updateEffect(state.effects[i], t, dt, camera);
       }
       renderer.render(scene, camera);
       if (state.captureRequested) {
         state.captureRequested = false;
         try {
-          const shot = composeShot();
+          const shot = composeShot(renderer.domElement, state.mindar.video);
           const link = document.createElement('a');
           const painting = state.current || PAINTINGS[0];
           link.download = 'ozhivshie-kartiny-' + painting.id + '.png';
@@ -472,11 +420,59 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
      Демонстрационный режим (без камеры)
      ========================================================= */
 
-  const demoField = new window.GalleryEffects.ParticleField(el.demoFx);
+  // Демо повторяет AR-сцену на WebGL без камеры: то же полотно, рамка
+  // и частицы; наклон задаётся курсором/касанием или гироскопом телефона.
+  const demo = {
+    renderer: null,
+    scene: null,
+    camera: null,
+    group: null,
+    effect: null,
+    tilt: new THREE.Vector2(0, 0),
+    target: new THREE.Vector2(0, 0),
+    clock: new THREE.Clock()
+  };
+
+  function ensureDemoRenderer() {
+    if (demo.renderer) return;
+    demo.renderer = new THREE.WebGLRenderer({
+      canvas: el.demoGl,
+      alpha: true,
+      antialias: true,
+      preserveDrawingBuffer: true
+    });
+    demo.renderer.setClearColor(0x000000, 0);
+    demo.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    demo.scene = new THREE.Scene();
+    demo.camera = new THREE.PerspectiveCamera(38, 1, 0.1, 20);
+    demo.camera.position.set(0, 0, 2.6);
+    demo.group = new THREE.Group();
+    demo.scene.add(demo.group);
+  }
+
+  function disposeObject(root) {
+    root.traverse((node) => {
+      if (node.geometry) node.geometry.dispose();
+      const mat = node.material;
+      if (!mat) return;
+      if (mat.map) mat.map.dispose();
+      if (mat.uniforms) {
+        Object.values(mat.uniforms).forEach((u) => {
+          if (u.value && u.value.isTexture) u.value.dispose();
+        });
+      }
+      mat.dispose();
+    });
+  }
 
   function drawDemoPulse() {
     // короткая вспышка-подсветка при включении аудиогида
-    demoField.pulse();
+    if (el.demoGl.animate) {
+      el.demoGl.animate(
+        [{ filter: 'brightness(1)' }, { filter: 'brightness(1.35)' }, { filter: 'brightness(1)' }],
+        { duration: 700, easing: 'ease-in-out' }
+      );
+    }
   }
 
   function resizeDemoCanvas() {
@@ -494,7 +490,48 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
       - (controls ? controls.offsetHeight + 16 : 0);
     stage.style.setProperty('--demo-avail', Math.max(120, Math.round(avail)) + 'px');
 
-    demoField.resize();
+    const painting = PAINTINGS[state.demoIndex];
+    const aspect = painting ? painting.aspect : 1.5;
+    const stageW = stage.clientWidth
+      - parseFloat(stageStyle.paddingLeft)
+      - parseFloat(stageStyle.paddingRight);
+    let ch = Math.max(120, avail);
+    let cw = ch * aspect;
+    const maxW = Math.min(stageW, 980);
+    if (cw > maxW) { cw = maxW; ch = cw / aspect; }
+    cw = Math.round(cw);
+    ch = Math.round(ch);
+    el.demoGl.style.width = cw + 'px';
+    el.demoGl.style.height = ch + 'px';
+    if (demo.renderer) {
+      demo.renderer.setSize(cw, ch, false);
+      demo.camera.aspect = cw / ch;
+      // вертикальный угол подбираем так, чтобы полотно с рамкой влезало целиком
+      demo.camera.fov = 2 * Math.atan((1 / aspect) * 1.16 / (2 * 2.6)) * 180 / Math.PI;
+      demo.camera.updateProjectionMatrix();
+    }
+  }
+
+  function startDemoLoop() {
+    demo.clock.getDelta();
+    demo.renderer.setAnimationLoop(() => {
+      const dt = Math.min(demo.clock.getDelta(), 0.05);
+      const t = demo.clock.elapsedTime;
+      demo.tilt.x += (demo.target.x - demo.tilt.x) * 0.07;
+      demo.tilt.y += (demo.target.y - demo.tilt.y) * 0.07;
+      if (demo.effect) {
+        updateParticleFrame(demo.effect.frame, t, dt);
+        if (demo.effect.lenticular) {
+          const u = demo.effect.lenticular.uniforms;
+          u.uTilt.value.set(
+            demo.tilt.x + Math.sin(t * 0.45) * 0.05,
+            demo.tilt.y + Math.cos(t * 0.33) * 0.035
+          );
+          u.uTime.value = t;
+        }
+      }
+      demo.renderer.render(demo.scene, demo.camera);
+    });
   }
 
   function showDemo(index) {
@@ -513,25 +550,56 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
     show(el.demoStage);
     setStatus('Демонстрационный режим');
 
+    ensureDemoRenderer();
+    while (demo.group.children.length) {
+      const child = demo.group.children[0];
+      demo.group.remove(child);
+      disposeObject(child);
+    }
+    demo.effect = null;
+    demo.tilt.set(0, 0);
+    demo.target.set(0, 0);
+
     const painting = PAINTINGS[state.demoIndex];
-    el.demoImage.src = painting.image;
-    el.demoImage.alt = '«' + painting.title + '», ' + painting.author;
     el.demoCaption.textContent = '«' + painting.title + '» · ' + painting.year;
 
-    const start = () => {
-      resizeDemoCanvas();
-      demoField.setEffect(painting.effect);
-      demoField.start();
-    };
-    if (el.demoImage.complete) start();
-    else el.demoImage.onload = start;
+    const cfg = EFFECT_SETTINGS[painting.effect] || EFFECT_SETTINGS.epic;
+    const h = 1 / painting.aspect;
+    const frame = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.08, h * 1.08),
+      new THREE.MeshBasicMaterial({
+        map: makeFrameTexture(painting.accent),
+        transparent: true,
+        opacity: 0.75,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
+    );
+    frame.position.z = 0.004;
+    demo.group.add(frame);
 
+    const particleFrame = createParticleFrame(cfg, h, prefersReduced);
+    demo.group.add(particleFrame.points);
+    demo.effect = { frame: particleFrame, lenticular: null };
+
+    const build = painting.depth ? createLenticular(painting) : createPlainPlane(painting);
+    build.then((plane) => {
+      plane.mesh.position.z = 0.001;
+      demo.group.add(plane.mesh);
+      if (plane.uniforms) demo.effect.lenticular = plane;
+      resizeDemoCanvas();
+    }).catch((error) => {
+      console.warn('Не удалось загрузить полотно «' + painting.title + '»', error);
+    });
+
+    resizeDemoCanvas();
+    startDemoLoop();
     openSheet(painting);
   }
 
   function hideDemo() {
     state.demo = false;
-    demoField.stop();
+    if (demo.renderer) demo.renderer.setAnimationLoop(null);
     hide(el.demoStage);
     closeSheet();
     if (state.started) {
@@ -542,6 +610,26 @@ import { MindARThree } from '../vendor/mindar-image-three.prod.js';
       show(el.startScreen);
     }
   }
+
+  // наклон демо-сцены: курсор/касание по сцене и гироскоп телефона
+  el.demoStage.addEventListener('pointermove', (e) => {
+    const rect = el.demoGl.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+    demo.target.set(
+      THREE.MathUtils.clamp(nx, -1, 1) * 0.6,
+      THREE.MathUtils.clamp(-ny, -1, 1) * 0.5
+    );
+  });
+  el.demoStage.addEventListener('pointerleave', () => demo.target.set(0, 0));
+  window.addEventListener('deviceorientation', (e) => {
+    if (!state.demo || e.gamma == null || e.beta == null) return;
+    demo.target.set(
+      THREE.MathUtils.clamp(e.gamma / 30, -1, 1) * 0.6,
+      THREE.MathUtils.clamp((e.beta - 45) / 30, -1, 1) * 0.5
+    );
+  });
 
   /* =========================================================
      Обработчики
