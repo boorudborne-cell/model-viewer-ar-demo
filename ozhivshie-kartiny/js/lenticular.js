@@ -89,6 +89,9 @@ export async function createLenticular(painting) {
 /** Обычная плоскость полотна (для картин без карты глубины). */
 export async function createPlainPlane(painting) {
   const map = await loadTexture(painting.image);
+  // встроенный материал сам декодирует sRGB и кодирует вывод:
+  // текстуру отдаём в sRGB, иначе цвет выцветает от двойного преобразования
+  map.colorSpace = THREE.SRGBColorSpace;
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1 / painting.aspect),
     new THREE.MeshBasicMaterial({ map })
