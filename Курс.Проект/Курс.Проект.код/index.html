@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ожившие картины — WebAR-галерея</title>
+  <meta name="description" content="WebAR-приложение для галереи: наведите камеру телефона на репродукцию — картина оживёт.">
+  <link rel="stylesheet" href="css/main.css?v=20261202c">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+</head>
+<body class="page">
+  <header class="site-header">
+    <a class="logo" href="index.html?v=20261202c" aria-label="На главную">
+      <span class="logo__mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="28" height="28"><rect x="3" y="5" width="26" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="11" cy="12" r="2.2" fill="currentColor"/><path d="M5 24l7-7 4 4 5-6 6 9" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      </span>
+      <span class="logo__text">Ожившие<br>картины</span>
+    </a>
+    <nav class="nav" aria-label="Основная навигация">
+      <a href="#how" id="howLink">Как это работает</a>
+      <a href="#collection">Коллекция</a>
+      <a href="#mechanics">Технологии</a>
+      <a class="nav__cta" id="headerCta" href="ar.html?v=20261202c" hidden>Оживить в AR</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero__inner">
+        <p class="eyebrow" id="heroEyebrow">WebAR · Галерея · Без установки приложений</p>
+        <h1 class="hero__title" id="heroTitle">Наведите&nbsp;камеру&nbsp;—<br>и&nbsp;картина&nbsp;оживёт</h1>
+        <p class="hero__lead" id="heroLead">
+          «Ожившие картины» распознают репродукцию в экспозиции и накладывают поверх неё
+          движущийся слой: туман в сосновом бору, поднимающуюся воду, песчаную дымку,
+          золотые искры былин. Работает прямо в браузере телефона.
+        </p>
+        <p class="support-note" id="supportNote" hidden></p>
+      </div>
+      <div class="hero__art" aria-hidden="true">
+        <div class="frame frame--hero">
+          <img src="assets/thumbs/aivazovsky.jpg" alt="">
+          <span class="frame__glow"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="how" hidden>
+      <div class="section__head">
+        <p class="eyebrow">Инструкция</p>
+        <h2>Три шага до «ожившей» картины</h2>
+      </div>
+      <ol class="steps">
+        <li class="step">
+          <span class="step__num">01</span>
+          <h3>Нажмите «Оживить в AR»</h3>
+          <p>Кнопка в правом верхнем углу открывает камеру. Устанавливать приложение не нужно.</p>
+        </li>
+        <li class="step">
+          <span class="step__num">02</span>
+          <h3>Разрешите камеру</h3>
+          <p>Подтвердите доступ к камере. Приложение загрузит базу репродукций галереи.</p>
+        </li>
+        <li class="step">
+          <span class="step__num">03</span>
+          <h3>Наведите на картину</h3>
+          <p>Держите телефон на расстоянии 1–1,5 м, чтобы картина целиком попала в кадр. Появится анимация, карточка и аудиогид.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="section section--collection" id="collection">
+      <div class="section__head">
+        <p class="eyebrow">Коллекция</p>
+        <h2>Восемь экспонатов коллекции</h2>
+        <p class="section__lead" id="collectionLead">Репродукции можно распечатать или открыть на планшете — приложение распознаёт их в любом масштабе.</p>
+      </div>
+      <div class="cards" id="cards" role="list"></div>
+    </section>
+
+    <section class="section" id="mechanics">
+      <div class="section__head">
+        <p class="eyebrow">Технологии</p>
+        <h2>Что происходит «под капотом»</h2>
+      </div>
+      <div class="features">
+        <article class="feature">
+          <h3>Трекинг изображений</h3>
+          <p>MindAR находит репродукцию по ключевым точкам, оценивает её положение в пространстве и удерживает привязку при движении камеры.</p>
+        </article>
+        <article class="feature">
+          <h3>WebGL-эффекты</h3>
+          <p>Three.js дорисовывает поверх картины частицы тумана, брызги и золотые искры — в реальном времени, без видеофайлов.</p>
+        </article>
+        <article class="feature">
+          <h3>Аудиогид</h3>
+          <p>Описание экспоната озвучивается синтезом речи браузера: посетителю не нужны наушники с записью или отдельное приложение.</p>
+        </article>
+        <article class="feature">
+          <h3>Снимок на память</h3>
+          <p>Кнопка «Снимок» сохраняет кадр камеры вместе с AR-слоем — готовую открытку для соцсетей.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>«Ожившие картины» — WebAR-приложение для художественной галереи.</p>
+    <nav class="site-footer__links" aria-label="Дополнительно">
+      <a href="targets.html?v=20261202c">Мишени для демонстрации</a>
+      <a href="ar.html?demo=1&v=20261202c" id="demoLink" hidden>Демо-режим AR</a>
+    </nav>
+    <p class="site-footer__meta">Курсовой проект · Зимин Егор Алексеевич · ИКБО-30-24 · РТУ МИРЭА, 2026</p>
+  </footer>
+
+  <script src="js/data.js?v=20261202c"></script>
+  <script src="js/caps.js?v=20261202c"></script>
+  <script src="js/app.js?v=20261202c"></script>
+</body>
+</html>

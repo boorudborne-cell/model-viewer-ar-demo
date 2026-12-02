@@ -19,6 +19,18 @@ html, body.ar-page { height: 100%; }
 .ar-container { position: absolute; inset: 0; overflow: hidden; }
 .ar-container video { object-fit: cover; }
 
+/* экранный слой полотна: поверх камеры, ниже панелей; жесты отдаём странице */
+.ar-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.ar-page, .ar-root, .ar-container { touch-action: none; }
+
 /* ---------- верхняя панель ---------- */
 .ar-top {
   position: absolute;

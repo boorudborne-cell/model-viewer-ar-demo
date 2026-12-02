@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Мишени для демонстрации — Ожившие картины</title>
+  <link rel="stylesheet" href="css/main.css?v=20261202c">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+</head>
+<body class="page">
+  <header class="site-header">
+    <a class="logo" href="index.html?v=20261202c" aria-label="На главную">
+      <span class="logo__mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="28" height="28"><rect x="3" y="5" width="26" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="11" cy="12" r="2.2" fill="currentColor"/><path d="M5 24l7-7 4 4 5-6 6 9" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      </span>
+      <span class="logo__text">Ожившие<br>картины</span>
+    </a>
+    <nav class="nav" aria-label="Основная навигация">
+      <a href="index.html?v=20261202c">Галерея</a>
+      <a class="nav__cta" href="ar.html?v=20261202c">Оживить в AR</a>
+    </nav>
+  </header>
+
+  <main class="targets-page">
+    <p class="eyebrow">Демонстрация</p>
+    <h1>Мишени для распознавания</h1>
+    <p class="section__lead">
+      Каждую мишень можно распечатать на листе A4 или открыть на экране планшета/монитора.
+      Наведите камеру телефона на изображение в AR-режиме.
+    </p>
+
+    <div class="targets-grid" id="targets"></div>
+  </main>
+
+  <footer class="site-footer">
+    <p>«Ожившие картины» — WebAR-приложение для художественной галереи.</p>
+    <p class="site-footer__meta">Курсовой проект · Зимин Егор Алексеевич · ИКБО-30-24 · РТУ МИРЭА, 2026</p>
+  </footer>
+
+  <script src="js/data.js?v=20261202c"></script>
+  <script>
+    (function () {
+      'use strict';
+      var host = document.getElementById('targets');
+      host.innerHTML = window.PAINTINGS.map(function (p) {
+        return '' +
+          '<article class="target-sheet">' +
+            '<a href="targets/print/' + p.id + '.jpg" target="_blank" rel="noopener">' +
+              '<img src="assets/thumbs/' + p.id + '.jpg" alt="Мишень: ' + p.title + '" loading="lazy">' +
+            '</a>' +
+            '<div>' +
+              '<h3>«' + p.title + '»</h3>' +
+              '<p>' + p.author + ', ' + p.year + '</p>' +
+              '<p>Печатный лист A4: <a href="targets/print/' + p.id + '.jpg" download>скачать JPG</a></p>' +
+            '</div>' +
+          '</article>';
+      }).join('');
+    })();
+  </script>
+</body>
+</html>

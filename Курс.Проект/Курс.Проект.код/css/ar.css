@@ -1,0 +1,346 @@
+/* ============================================================
+   «Ожившие картины» — экран AR-режима
+   ============================================================ */
+
+.ar-page {
+  margin: 0;
+  height: 100%;
+  background: #000;
+  color: var(--cream);
+  font-family: var(--sans);
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+html, body.ar-page { height: 100%; }
+
+.ar-root { position: relative; width: 100%; height: 100vh; height: 100dvh; overflow: hidden; }
+
+.ar-container { position: absolute; inset: 0; overflow: hidden; }
+.ar-container video { object-fit: cover; }
+
+/* экранный слой полотна: поверх камеры, ниже панелей; жесты отдаём странице */
+.ar-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.ar-page, .ar-root, .ar-container { touch-action: none; }
+
+/* ---------- верхняя панель ---------- */
+.ar-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px 14px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, .62), rgba(0, 0, 0, 0));
+  pointer-events: none;
+}
+
+.ar-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--cream);
+  text-decoration: none;
+  font-size: 14px;
+  padding: 8px 12px 8px 8px;
+  border-radius: 999px;
+  background: rgba(13, 12, 10, .55);
+  border: 1px solid rgba(255, 255, 255, .12);
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+}
+
+.ar-status {
+  margin: 0;
+  flex: 1;
+  text-align: center;
+  font-size: 13px;
+  letter-spacing: .02em;
+  color: rgba(242, 234, 217, .85);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, .8);
+}
+
+.ar-top__actions { display: flex; gap: 8px; pointer-events: auto; }
+
+.ar-chip {
+  min-width: 36px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .16);
+  background: rgba(13, 12, 10, .55);
+  color: var(--cream);
+  font: 500 13px/1 var(--sans);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+}
+
+.ar-chip:hover { background: rgba(200, 162, 74, .22); }
+
+.ar-chip--exit { position: absolute; top: 16px; right: 16px; z-index: 6; }
+
+.demo-stage__controls .ar-chip--exit,
+.ar-chip--inline { position: static; }
+
+.ar-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, .16);
+  background: rgba(0, 0, 0, .35);
+  color: var(--cream);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* ---------- прицел ---------- */
+.ar-reticle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(76vw, 340px);
+  height: min(56vw, 250px);
+  transform: translate(-50%, -50%);
+  z-index: 8;
+  opacity: 1;
+  transition: opacity .35s ease;
+  pointer-events: none;
+}
+
+.ar-reticle[hidden] { display: none; }
+
+.ar-reticle__corner {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  border: 2px solid rgba(242, 234, 217, .8);
+}
+
+.ar-reticle__corner.tl { top: 0; left: 0; border-right: 0; border-bottom: 0; border-radius: 6px 0 0 0; }
+.ar-reticle__corner.tr { top: 0; right: 0; border-left: 0; border-bottom: 0; border-radius: 0 6px 0 0; }
+.ar-reticle__corner.bl { bottom: 0; left: 0; border-right: 0; border-top: 0; border-radius: 0 0 0 6px; }
+.ar-reticle__corner.br { bottom: 0; right: 0; border-left: 0; border-top: 0; border-radius: 0 0 6px 0; }
+
+.ar-reticle__line {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 50%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(200, 162, 74, .9), transparent);
+  animation: reticleScan 2.6s ease-in-out infinite;
+}
+
+@keyframes reticleScan {
+  0%, 100% { transform: translateY(-42px); opacity: .15; }
+  50% { transform: translateY(42px); opacity: .9; }
+}
+
+/* ---------- карточка экспоната ---------- */
+.ar-sheet {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+  transform: translateX(-50%);
+  width: min(94vw, 560px);
+  z-index: 22;
+  padding: 20px 22px 22px;
+  border-radius: 20px;
+  background: rgba(20, 17, 13, .88);
+  border: 1px solid rgba(200, 162, 74, .35);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, .6);
+  backdrop-filter: blur(16px);
+  animation: sheetUp .35s cubic-bezier(.2, .9, .3, 1);
+}
+
+@keyframes sheetUp {
+  from { transform: translate(-50%, 16px); opacity: 0; }
+  to { transform: translateX(-50%); opacity: 1; }
+}
+
+.ar-sheet__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+
+.ar-sheet__title { font-family: var(--serif); font-size: 24px; margin: 0 0 4px; }
+
+.ar-sheet__meta { margin: 0; color: var(--gold-soft); font-size: 13px; }
+
+.ar-sheet__text { margin: 12px 0 16px; color: var(--cream-dim); font-size: 14.5px; line-height: 1.55; }
+
+.ar-sheet__actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+.ar-sheet__actions .btn { padding: 11px 18px; font-size: 13.5px; }
+
+/* ---------- экраны ---------- */
+.ar-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 50% 20%, rgba(200, 162, 74, .16), transparent 55%),
+    linear-gradient(180deg, #0d0c0a, #16130f);
+}
+
+.ar-screen--soft { background: rgba(6, 6, 5, .92); backdrop-filter: blur(10px); }
+
+.ar-screen[hidden] { display: none; }
+
+.ar-panel {
+  width: min(100%, 520px);
+  padding: clamp(24px, 4vw, 40px);
+  border-radius: 24px;
+  background: rgba(28, 24, 19, .92);
+  border: 1px solid rgba(200, 162, 74, .28);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .55);
+}
+
+.ar-panel--narrow { width: min(100%, 360px); text-align: center; }
+
+.ar-panel__title { font-family: var(--serif); font-size: clamp(28px, 5vw, 40px); margin-bottom: 14px; }
+
+.ar-panel__text { margin: 0 0 18px; color: var(--cream-dim); font-size: 15px; }
+
+.ar-panel__list { margin: 0 0 24px; padding-left: 20px; color: var(--cream-dim); font-size: 14.5px; }
+
+.ar-panel__list li { margin-bottom: 8px; }
+
+/* выбранная картина на стартовом экране */
+.ar-selected {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 20px;
+  padding: 10px 14px 10px 10px;
+  border: 1px solid rgba(200, 162, 74, .35);
+  border-radius: 14px;
+  background: rgba(200, 162, 74, .08);
+}
+
+.ar-selected[hidden] { display: none; }
+
+.ar-selected img {
+  width: 72px;
+  height: 52px;
+  object-fit: cover;
+  border-radius: 8px;
+  flex: none;
+}
+
+.ar-selected__label {
+  margin: 0 0 2px;
+  font-size: 11px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.ar-selected__title { margin: 0; font-family: var(--serif); font-size: 17px; }
+
+.ar-panel__actions { display: flex; flex-wrap: wrap; gap: 12px; }
+
+.ar-panel__note { margin: 18px 0 0; font-size: 12.5px; color: rgba(195, 184, 163, .7); }
+
+.ar-spinner {
+  width: 42px;
+  height: 42px;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  border: 3px solid rgba(200, 162, 74, .2);
+  border-top-color: var(--gold);
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- демо-сцена ---------- */
+.demo-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  place-items: center;
+  padding: clamp(14px, 3vw, 34px);
+  padding-top: clamp(58px, 9vh, 80px);
+  padding-bottom: clamp(230px, 32vh, 320px);
+  background: radial-gradient(circle at 50% 30%, #1a1611, #060505 70%);
+}
+
+.demo-stage[hidden] { display: none; }
+
+.demo-stage__frame {
+  position: relative;
+  max-width: min(100%, 980px);
+  max-height: 100%;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, .7), 0 0 0 1px rgba(200, 162, 74, .35);
+}
+
+/* размер канваса задаёт resizeDemoCanvas() по свободному месту сцены */
+.demo-stage__frame canvas { display: block; }
+
+.demo-stage__badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .55);
+  border: 1px solid rgba(200, 162, 74, .4);
+  font-size: 11px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--gold-soft);
+}
+
+.demo-stage__controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 16px;
+  color: var(--cream-dim);
+  font-size: 14px;
+}
+
+/* ---------- тост ---------- */
+.ar-toast {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 120px);
+  transform: translateX(-50%);
+  z-index: 30;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: rgba(20, 17, 13, .92);
+  border: 1px solid rgba(200, 162, 74, .4);
+  font-size: 13px;
+  color: var(--cream);
+  animation: sheetUp .3s ease;
+}
+
+.ar-toast[hidden] { display: none; }
+
+@media (max-width: 520px) {
+  .ar-sheet__title { font-size: 21px; }
+  .ar-sheet { padding: 16px 18px 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ar-reticle__line { animation: none; }
+}

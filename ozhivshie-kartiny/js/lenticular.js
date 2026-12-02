@@ -124,9 +124,12 @@ function makeGlowSprite(color) {
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d');
   const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  // ядро цвета эффекта + тёмная кромка: точка читается и на тёмном фоне,
+  // и на ярком (экран монитора, светлая стена), где белое свечение исчезает
   grad.addColorStop(0, color);
-  grad.addColorStop(0.45, color.replace('1)', '0.9)'));
-  grad.addColorStop(0.75, color.replace('1)', '0.35)'));
+  grad.addColorStop(0.38, color.replace('1)', '0.95)'));
+  grad.addColorStop(0.55, 'rgba(52,34,10,0.62)');
+  grad.addColorStop(0.78, 'rgba(52,34,10,0.25)');
   grad.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
@@ -165,7 +168,7 @@ export function createParticleFrame(cfg, h, reduced) {
     params.push({
       s: Math.random(),
       speed: 0.22 + Math.random() * 0.30,   // циклов вылета в секунду
-      reach: 0.08 + Math.random() * 0.14,   // насколько далеко улетает
+      reach: 0.10 + Math.random() * 0.16,   // насколько далеко улетает
       phase: Math.random(),
       z: 0.006 + Math.random() * 0.020,
       seed: Math.random() * Math.PI * 2
@@ -181,10 +184,10 @@ export function createParticleFrame(cfg, h, reduced) {
   // обычное смешивание: аддитивные частицы не видны на ярком фоне
   // (экран монитора, светлая стена), а рамка должна читаться всегда
   const material = new THREE.PointsMaterial({
-    size: cfg.size * 2.4,
+    size: cfg.size * 3.2,
     map: makeGlowSprite(cfg.color),
     transparent: true,
-    opacity: 0.95,
+    opacity: 1,
     depthWrite: false,
     blending: THREE.NormalBlending,
     color: 0xffffff

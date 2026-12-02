@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d0c0a">
+  <title>AR-режим — Ожившие картины</title>
+  <link rel="stylesheet" href="css/main.css?v=20261202c">
+  <link rel="stylesheet" href="css/ar.css?v=20261202c">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+</head>
+<body class="ar-page">
+  <div class="ar-root" id="arRoot">
+    <!-- сцена MindAR -->
+    <div class="ar-container" id="arContainer"></div>
+
+    <!-- верхняя панель -->
+    <header class="ar-top">
+      <a class="ar-back" href="index.html?v=20261202c" aria-label="Вернуться на главную">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Галерея</span>
+      </a>
+      <p class="ar-status" id="arStatus">Наведите камеру на репродукцию</p>
+      <div class="ar-top__actions">
+        <button class="ar-chip" id="helpBtn" type="button" aria-label="Подсказка">?</button>
+      </div>
+    </header>
+
+    <!-- рамка-подсказка при сканировании -->
+    <div class="ar-reticle" id="reticle" aria-hidden="true">
+      <span class="ar-reticle__corner tl"></span>
+      <span class="ar-reticle__corner tr"></span>
+      <span class="ar-reticle__corner bl"></span>
+      <span class="ar-reticle__corner br"></span>
+      <span class="ar-reticle__line"></span>
+    </div>
+
+    <!-- карточка экспоната -->
+    <section class="ar-sheet" id="sheet" aria-live="polite" hidden>
+      <div class="ar-sheet__head">
+        <div>
+          <h2 class="ar-sheet__title" id="sheetTitle"></h2>
+          <p class="ar-sheet__meta" id="sheetMeta"></p>
+        </div>
+        <button class="ar-icon-btn" id="sheetClose" type="button" aria-label="Свернуть карточку">×</button>
+      </div>
+      <p class="ar-sheet__text" id="sheetText"></p>
+      <div class="ar-sheet__actions">
+        <button class="btn btn--gold" id="guideBtn" type="button">▶ Аудиогид</button>
+        <button class="btn btn--ghost" id="shotBtn" type="button">Снимок</button>
+      </div>
+    </section>
+
+    <!-- стартовый экран -->
+    <div class="ar-screen" id="startScreen">
+      <div class="ar-panel">
+        <p class="eyebrow">Дополненная реальность</p>
+        <h1 class="ar-panel__title">Оживите картину</h1>
+        <p class="ar-panel__text">
+          Приложение распознаёт репродукции из коллекции и накладывает поверх них анимацию.
+          Понадобится смартфон с камерой и браузер Chrome или Safari.
+        </p>
+        <div class="ar-selected" id="selectedPainting" hidden>
+          <img id="selectedThumb" alt="">
+          <div>
+            <p class="ar-selected__label">Выбрана картина</p>
+            <p class="ar-selected__title" id="selectedTitle"></p>
+          </div>
+        </div>
+        <ol class="ar-panel__list">
+          <li>Разрешите доступ к камере.</li>
+          <li>Держите телефон на расстоянии 1–1,5 м от картины.</li>
+          <li>Дождитесь появления анимации и карточки экспоната.</li>
+        </ol>
+        <div class="ar-panel__actions">
+          <button class="btn btn--gold" id="startBtn" type="button">Начать</button>
+          <button class="btn btn--ghost" id="demoStartBtn" type="button">Демо-режим</button>
+        </div>
+        <p class="ar-panel__note">
+          Демо-режим показывает эффект без камеры — удобно для презентации на компьютере.
+        </p>
+      </div>
+    </div>
+
+    <!-- загрузка -->
+    <div class="ar-screen ar-screen--soft" id="loadingScreen" hidden>
+      <div class="ar-panel ar-panel--narrow">
+        <div class="ar-spinner" aria-hidden="true"></div>
+        <p class="ar-panel__text" id="loadingText">Загружаем базу репродукций…</p>
+      </div>
+    </div>
+
+    <!-- демонстрационная сцена -->
+    <div class="demo-stage" id="demoStage" hidden>
+      <div class="demo-stage__frame">
+        <canvas id="demoGl" aria-label="Демонстрация лентикулярного эффекта"></canvas>
+        <span class="demo-stage__badge">Демо-режим</span>
+      </div>
+      <div class="demo-stage__controls">
+        <button class="ar-chip" id="demoPrev" type="button" aria-label="Предыдущая картина">‹</button>
+        <span id="demoCaption"></span>
+        <button class="ar-chip" id="demoNext" type="button" aria-label="Следующая картина">›</button>
+        <button class="ar-chip ar-chip--exit" id="demoExit" type="button">Выйти</button>
+      </div>
+    </div>
+
+    <!-- сообщение о недоступности камеры -->
+    <div class="ar-screen ar-screen--soft" id="errorScreen" hidden>
+      <div class="ar-panel">
+        <p class="eyebrow">Камера недоступна</p>
+        <h2 class="ar-panel__title">Режим просмотра</h2>
+        <p class="ar-panel__text" id="errorText">
+          Не удалось получить доступ к камере. Вы можете посмотреть коллекцию в демонстрационном режиме.
+        </p>
+        <div class="ar-panel__actions">
+          <button class="btn btn--gold" id="errorDemoBtn" type="button">Демо-режим</button>
+          <a class="btn btn--ghost" href="index.html">В галерею</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="ar-toast" id="toast" role="status" hidden></div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js",
+        "three/addons/": "./vendor/addons/"
+      }
+    }
+  </script>
+  <script src="js/data.js?v=20261202c"></script>
+  <script src="js/effects.js?v=20261202c"></script>
+  <script type="module" src="js/ar.js?v=20261202c"></script>
+</body>
+</html>

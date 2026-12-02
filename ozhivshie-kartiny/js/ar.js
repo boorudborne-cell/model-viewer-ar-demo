@@ -3,9 +3,10 @@
  *
  * Логика:
  *  1. Пользователь нажимает «Начать» — создаётся сцена MindAR + Three.js.
- *  2. Для каждой репродукции добавляется якорь (anchor) с эффектом:
- *     полотно с лентикулярным объёмом (при наличии карты глубины),
- *     рамка-свечение и частицы, собранные в рамку вокруг полотна.
+ *  2. Для каждой репродукции добавляется якорь (anchor) — только триггер
+ *     распознавания. Полотно с лентикулярным объёмом (при наличии карты
+ *     глубины), рамка-свечение и частицы живут в экранном оверлее поверх
+ *     камеры и не следуют позе мишени; поворот — перетаскиванием пальца.
  *  3. При распознавании показывается карточка экспоната, доступны
  *     аудиогид (Web Speech API) и снимок (композит камеры и WebGL-слоя).
  *  4. Если камера недоступна — демонстрационный режим с тем же эффектом
@@ -15,7 +16,7 @@ import * as THREE from 'three';
 import { MindARThree } from '../vendor/mindar-image-three.prod.js';
 import {
   createLenticular, createPlainPlane, createParticleFrame, updateParticleFrame
-} from './lenticular.js?v=20261202b';
+} from './lenticular.js?v=20261202c';
 
 (function () {
   'use strict';
@@ -200,8 +201,8 @@ import {
       new THREE.MeshBasicMaterial({
         map: makeFrameTexture(painting.accent),
         transparent: true,
-        opacity: 0.75,
-        blending: THREE.AdditiveBlending,
+        opacity: 0.9,
+        blending: THREE.NormalBlending,
         depthWrite: false
       })
     );
@@ -248,8 +249,8 @@ import {
     const k = effect.appearStart == null ? 0
       : Math.min(1, (time - effect.appearStart) / 0.9);
     const appear = k * k * (3 - 2 * k);
-    effect.group.scale.setScalar(0.9 + 0.1 * appear);
-    if (effect.frameMesh) effect.frameMesh.material.opacity = 0.75 * appear;
+    effect.group.scale.setScalar((effect.baseScale || 1) * (0.9 + 0.1 * appear));
+    if (effect.frameMesh) effect.frameMesh.material.opacity = 0.9 * appear;
     if (effect.plane) effect.plane.uniforms.uOpacity.value = appear;
     effect.frame.material.opacity = (0.85 + Math.sin(time * 2.1) * 0.12) * appear;
 
@@ -283,7 +284,6 @@ import {
     PAINTINGS.forEach((painting) => {
       const anchor = mindar.addAnchor(painting.targetIndex);
       const effect = createEffect(painting);
-      anchor.group.add(effect.group);
 
       anchor.onTargetFound = () => onTargetFound(painting);
       anchor.onTargetLost = () => onTargetLost(painting);
@@ -295,23 +295,85 @@ import {
   function onTargetFound(painting) {
     state.current = painting;
     const effect = state.effects.find((e) => e.painting === painting);
-    if (effect) effect.appearStart = state.t;
+    if (effect) presentEffect(effect);
     hide(el.reticle);
     setStatus('Распознано: «' + painting.title + '»');
     openSheet(painting);
     if (navigator.vibrate) navigator.vibrate(50);
   }
 
-  function onTargetLost(painting) {
-    if (state.current !== painting) return;
-    state.current = null;
-    const effect = state.effects.find((e) => e.painting === painting);
-    if (effect) effect.appearStart = null;
-    show(el.reticle);
-    setStatus(scanHint);
+  // Полотно живёт в экранном оверлее, а не в якоре мишени: распознавание —
+  // только триггер проявления, дальше картина не следует позе репродукции.
+  function presentEffect(effect) {
+    ensureOverlay();
+    while (overlay.group.children.length) overlay.group.remove(overlay.group.children[0]);
+    overlay.group.add(effect.group);
+    effect.baseScale = overlay.fit;
+    effect.appearStart = state.t;
+    effect.tilt.set(0, 0);
+    state.drag.x = 0;
+    state.drag.y = 0;
+    resizeOverlay();
   }
 
-  function composeShot(rendererCanvas, video) {
+  function onTargetLost(painting) {
+    if (state.current !== painting) return;
+    // полотно остаётся на экране: оно больше не привязано к мишени
+    setStatus('Картина на экране — поворачивайте её пальцем');
+  }
+
+  /* =========================================================
+     Экранная презентация полотна поверх камеры
+     ========================================================= */
+
+  const overlay = {
+    renderer: null, scene: null, camera: null, group: null, canvas: null, fit: 1
+  };
+
+  function ensureOverlay() {
+    if (overlay.renderer) return;
+    overlay.canvas = document.createElement('canvas');
+    overlay.canvas.className = 'ar-overlay';
+    el.root.appendChild(overlay.canvas);
+    overlay.renderer = new THREE.WebGLRenderer({
+      canvas: overlay.canvas,
+      alpha: true,
+      antialias: true,
+      preserveDrawingBuffer: true
+    });
+    overlay.renderer.setClearColor(0x000000, 0);
+    overlay.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    overlay.scene = new THREE.Scene();
+    overlay.camera = new THREE.PerspectiveCamera(38, 1, 0.1, 20);
+    overlay.camera.position.set(0, 0, 2.6);
+    overlay.group = new THREE.Group();
+    overlay.scene.add(overlay.group);
+    resizeOverlay();
+  }
+
+  function resizeOverlay() {
+    if (!overlay.renderer) return;
+    const w = el.root.clientWidth;
+    const h = el.root.clientHeight;
+    overlay.renderer.setSize(w, h, false);
+    overlay.camera.aspect = w / h;
+    overlay.camera.updateProjectionMatrix();
+    // полотно вместе с вылетающими частицами (~1.42 габарита) вписываем целиком
+    const viewH = 2 * 2.6 * Math.tan(38 * Math.PI / 360);
+    const viewW = viewH * (w / h);
+    const painting = state.current;
+    const ph = painting ? 1 / painting.aspect : 0.7;
+    overlay.fit = Math.min(viewW / 1.42, viewH / (ph * 1.42));
+    const effect = state.effects.find((e) => e.painting === painting);
+    if (effect && overlay.group.children.length) effect.baseScale = overlay.fit;
+  }
+
+  function clearOverlay() {
+    if (!overlay.group) return;
+    while (overlay.group.children.length) overlay.group.remove(overlay.group.children[0]);
+  }
+
+  function composeShot(rendererCanvas, video, overlayCanvas) {
     const width = rendererCanvas.width;
     const height = rendererCanvas.height;
     const out = document.createElement('canvas');
@@ -330,6 +392,7 @@ import {
     }
 
     ctx.drawImage(rendererCanvas, 0, 0, width, height);
+    if (overlayCanvas) ctx.drawImage(overlayCanvas, 0, 0, width, height);
 
     // подпись
     const barHeight = Math.round(height * 0.09);
@@ -357,7 +420,7 @@ import {
     }
     const canvas = state.demo
       ? composeShot(demo.renderer.domElement, null)
-      : composeShot(state.mindar.renderer.domElement, state.mindar.video);
+      : composeShot(state.mindar.renderer.domElement, state.mindar.video, overlay.canvas);
     const link = document.createElement('a');
     link.download = 'ozhivshie-kartiny-' + painting.id + '.png';
     link.href = canvas.toDataURL('image/png');
@@ -378,10 +441,11 @@ import {
         updateEffect(state.effects[i], t);
       }
       renderer.render(scene, camera);
+      if (overlay.renderer) overlay.renderer.render(overlay.scene, overlay.camera);
       if (state.captureRequested) {
         state.captureRequested = false;
         try {
-          const shot = composeShot(renderer.domElement, state.mindar.video);
+          const shot = composeShot(renderer.domElement, state.mindar.video, overlay.canvas);
           const link = document.createElement('a');
           const painting = state.current || PAINTINGS[0];
           link.download = 'ozhivshie-kartiny-' + painting.id + '.png';
@@ -395,6 +459,29 @@ import {
     });
   }
 
+  // ?fakecam=1 — синтетическая камера из репродукции: проверка AR-пути
+  // (трекинг, проявление, поворот) без физической камеры, для отладки и демо
+  async function installFakeCamera() {
+    const painting = preselected || PAINTINGS[4] || PAINTINGS[0];
+    const img = new Image();
+    img.src = painting.image;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 480;
+    const ctx = canvas.getContext('2d');
+    const draw = () => {
+      const s = Math.max(640 / img.width, 480 / img.height);
+      const w = img.width * s;
+      const h = img.height * s;
+      ctx.drawImage(img, (640 - w) / 2, (480 - h) / 2, w, h);
+    };
+    draw();
+    const stream = canvas.captureStream(30);
+    setInterval(draw, 100);
+    navigator.mediaDevices.getUserMedia = async () => stream;
+  }
+
   async function startAR() {
     if (state.started) return;
     if (!THREE || !MindARThree) {
@@ -405,6 +492,7 @@ import {
     showLoading('Загружаем базу репродукций…');
 
     try {
+      if (params.get('fakecam') === '1') await installFakeCamera();
       state.mindar = new MindARThree({
         container: el.container,
         imageTargetSrc: 'targets/paintings.mind',
@@ -438,7 +526,7 @@ import {
      ========================================================= */
 
   // Демо повторяет AR-сцену на WebGL без камеры: то же полотно, рамка
-  // и частицы; наклон задаётся курсором/касанием или гироскопом телефона.
+  // и частицы; поворот и параллакс — перетаскиванием курсора/пальца.
   const demo = {
     renderer: null,
     scene: null,
@@ -546,6 +634,7 @@ import {
     if (state.mindar && state.started) {
       try { state.mindar.renderer.setAnimationLoop(null); } catch (e) { /* ignore */ }
     }
+    clearOverlay();
     hideScreens();
     hide(el.reticle);
     hide(el.sheet);
@@ -573,8 +662,8 @@ import {
       new THREE.MeshBasicMaterial({
         map: makeFrameTexture(painting.accent),
         transparent: true,
-        opacity: 0.75,
-        blending: THREE.AdditiveBlending,
+        opacity: 0.9,
+        blending: THREE.NormalBlending,
         depthWrite: false
       })
     );
@@ -615,6 +704,8 @@ import {
     if (demo.renderer) demo.renderer.setAnimationLoop(null);
     hide(el.demoStage);
     closeSheet();
+    clearOverlay();
+    state.current = null;
     if (state.started) {
       show(el.reticle);
       setStatus(scanHint);
@@ -677,11 +768,12 @@ import {
   });
 
   el.helpBtn.addEventListener('click', () => {
-    toast('Наведите камеру на картину. Когда она проявится — поворачивайте её перетаскиванием пальца по экрану', 5200);
+    toast('Наведите камеру на картину: она проявится и останется на экране. Поворачивайте её перетаскиванием пальца', 5200);
   });
 
   window.addEventListener('resize', () => {
     if (state.demo) resizeDemoCanvas();
+    if (state.started) resizeOverlay();
   });
 
   // Предзагрузка голосов синтеза речи (в некоторых браузерах они приходят асинхронно)
