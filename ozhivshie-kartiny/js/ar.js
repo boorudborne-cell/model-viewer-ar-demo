@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { MindARThree } from '../vendor/mindar-image-three.prod.js';
 import {
   createLenticular, createPlainPlane, createParticleFrame, updateParticleFrame
-} from './lenticular.js';
+} from './lenticular.js?v=20261202a';
 
 (function () {
   'use strict';
