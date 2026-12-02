@@ -89,12 +89,20 @@ export async function createLenticular(painting) {
 /** Обычная плоскость полотна (для картин без карты глубины). */
 export async function createPlainPlane(painting) {
   const map = await loadTexture(painting.image);
-  // встроенный материал сам декодирует sRGB и кодирует вывод:
-  // текстуру отдаём в sRGB, иначе цвет выцветает от двойного преобразования
-  map.colorSpace = THREE.SRGBColorSpace;
+  // pass-through шейдер: цвет текстуры уходит в кадр без перекодирования,
+  // иначе вывод рендерера в sRGB выцветает полотно (двойное преобразование)
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1 / painting.aspect),
-    new THREE.MeshBasicMaterial({ map })
+    new THREE.ShaderMaterial({
+      uniforms: { uMap: { value: map } },
+      vertexShader: VERT,
+      fragmentShader: /* glsl */`
+        precision highp float;
+        uniform sampler2D uMap;
+        varying vec2 vUv;
+        void main() { gl_FragColor = vec4(texture2D(uMap, vUv).rgb, 1.0); }
+      `
+    })
   );
   return { mesh, uniforms: null };
 }
