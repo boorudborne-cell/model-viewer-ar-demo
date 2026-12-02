@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { MindARThree } from '../vendor/mindar-image-three.prod.js';
 import {
   createLenticular, createPlainPlane, createParticleFrame, updateParticleFrame
-} from './lenticular.js?v=20261202a';
+} from './lenticular.js?v=20261202b';
 
 (function () {
   'use strict';
@@ -75,7 +75,9 @@ import {
     sheetTimer: 0,
     captureRequested: false,
     speech: null,
-    toastTimer: 0
+    toastTimer: 0,
+    t: 0,
+    drag: { x: 0, y: 0 }
   };
 
   /* =========================================================
@@ -213,20 +215,23 @@ import {
       painting: painting,
       group: group,
       frame: particleFrame,
+      frameMesh: frame,
       config: cfg,
       height: h,
-      anchor: null,
+      plane: null,
       lenticular: null,
+      appearStart: null,
       tilt: new THREE.Vector2(0, 0)
     };
 
     // Полотно поверх мишени: с лентикулярным объёмом при наличии карты
-    // глубины, иначе обычная плоскость. Частицы остаются рамкой вокруг.
+    // глубины, иначе обычная плоскость. Частицы-рамка вылетают от периметра.
     const build = painting.depth ? createLenticular(painting) : createPlainPlane(painting);
     build.then((plane) => {
       plane.mesh.position.z = 0.001;
       group.add(plane.mesh);
-      if (plane.uniforms) effect.lenticular = plane;
+      effect.plane = plane;
+      if (painting.depth) effect.lenticular = plane;
     }).catch((error) => {
       console.warn('Не удалось загрузить полотно «' + painting.title + '»', error);
     });
@@ -234,29 +239,37 @@ import {
     return effect;
   }
 
-  const _camPos = new THREE.Vector3();
+  const ZERO_TILT = { x: 0, y: 0 };
 
-  function updateEffect(effect, time, dt, camera) {
-    updateParticleFrame(effect.frame, time, dt);
+  function updateEffect(effect, time) {
+    updateParticleFrame(effect.frame, time);
 
-    if (!effect.lenticular || !effect.anchor || !camera) return;
+    // плавное проявление полотна и рамки при распознавании
+    const k = effect.appearStart == null ? 0
+      : Math.min(1, (time - effect.appearStart) / 0.9);
+    const appear = k * k * (3 - 2 * k);
+    effect.group.scale.setScalar(0.9 + 0.1 * appear);
+    if (effect.frameMesh) effect.frameMesh.material.opacity = 0.75 * appear;
+    if (effect.plane) effect.plane.uniforms.uOpacity.value = appear;
+    effect.frame.material.opacity = (0.85 + Math.sin(time * 2.1) * 0.12) * appear;
 
-    // наклон камеры в локальных координатах мишени → сглаженный параллакс
-    effect.anchor.group.updateWorldMatrix(true, false);
-    camera.getWorldPosition(_camPos);
-    effect.anchor.group.worldToLocal(_camPos);
-    const z = Math.max(0.35, _camPos.z);
-    const tx = THREE.MathUtils.clamp(_camPos.x / z, -0.7, 0.7);
-    const ty = THREE.MathUtils.clamp(_camPos.y / z, -0.7, 0.7);
-    effect.tilt.x += (tx - effect.tilt.x) * 0.08;
-    effect.tilt.y += (ty - effect.tilt.y) * 0.08;
+    // поворот и параллакс — от перетаскивания пальцем, не от позы камеры
+    const active = state.current === effect.painting ||
+      (state.demo && PAINTINGS[state.demoIndex] === effect.painting);
+    const target = active ? state.drag : ZERO_TILT;
+    effect.tilt.x += (target.x - effect.tilt.x) * 0.12;
+    effect.tilt.y += (target.y - effect.tilt.y) * 0.12;
+    effect.group.rotation.y = effect.tilt.x * 0.4;
+    effect.group.rotation.x = -effect.tilt.y * 0.3;
 
-    const u = effect.lenticular.uniforms;
-    u.uTilt.value.set(
-      effect.tilt.x + Math.sin(time * 0.45) * 0.05,
-      effect.tilt.y + Math.cos(time * 0.33) * 0.035
-    );
-    u.uTime.value = time;
+    if (effect.lenticular) {
+      const u = effect.lenticular.uniforms;
+      u.uTilt.value.set(
+        effect.tilt.x + Math.sin(time * 0.45) * 0.04,
+        effect.tilt.y + Math.cos(time * 0.33) * 0.03
+      );
+      u.uTime.value = time;
+    }
   }
 
   function buildScene() {
@@ -270,7 +283,6 @@ import {
     PAINTINGS.forEach((painting) => {
       const anchor = mindar.addAnchor(painting.targetIndex);
       const effect = createEffect(painting);
-      effect.anchor = anchor;
       anchor.group.add(effect.group);
 
       anchor.onTargetFound = () => onTargetFound(painting);
@@ -282,6 +294,8 @@ import {
 
   function onTargetFound(painting) {
     state.current = painting;
+    const effect = state.effects.find((e) => e.painting === painting);
+    if (effect) effect.appearStart = state.t;
     hide(el.reticle);
     setStatus('Распознано: «' + painting.title + '»');
     openSheet(painting);
@@ -291,6 +305,8 @@ import {
   function onTargetLost(painting) {
     if (state.current !== painting) return;
     state.current = null;
+    const effect = state.effects.find((e) => e.painting === painting);
+    if (effect) effect.appearStart = null;
     show(el.reticle);
     setStatus(scanHint);
   }
@@ -355,10 +371,11 @@ import {
     const { scene, camera } = state.mindar;
 
     renderer.setAnimationLoop(() => {
-      const dt = Math.min(clock.getDelta(), 0.05);
+      clock.getDelta();
       const t = clock.elapsedTime;
+      state.t = t;
       for (let i = 0; i < state.effects.length; i++) {
-        updateEffect(state.effects[i], t, dt, camera);
+        updateEffect(state.effects[i], t);
       }
       renderer.render(scene, camera);
       if (state.captureRequested) {
@@ -428,8 +445,6 @@ import {
     camera: null,
     group: null,
     effect: null,
-    tilt: new THREE.Vector2(0, 0),
-    target: new THREE.Vector2(0, 0),
     clock: new THREE.Clock()
   };
 
@@ -515,21 +530,9 @@ import {
   function startDemoLoop() {
     demo.clock.getDelta();
     demo.renderer.setAnimationLoop(() => {
-      const dt = Math.min(demo.clock.getDelta(), 0.05);
+      demo.clock.getDelta();
       const t = demo.clock.elapsedTime;
-      demo.tilt.x += (demo.target.x - demo.tilt.x) * 0.07;
-      demo.tilt.y += (demo.target.y - demo.tilt.y) * 0.07;
-      if (demo.effect) {
-        updateParticleFrame(demo.effect.frame, t, dt);
-        if (demo.effect.lenticular) {
-          const u = demo.effect.lenticular.uniforms;
-          u.uTilt.value.set(
-            demo.tilt.x + Math.sin(t * 0.45) * 0.05,
-            demo.tilt.y + Math.cos(t * 0.33) * 0.035
-          );
-          u.uTime.value = t;
-        }
-      }
+      if (demo.effect) updateEffect(demo.effect, t);
       demo.renderer.render(demo.scene, demo.camera);
     });
   }
@@ -557,8 +560,8 @@ import {
       disposeObject(child);
     }
     demo.effect = null;
-    demo.tilt.set(0, 0);
-    demo.target.set(0, 0);
+    state.drag.x = 0;
+    state.drag.y = 0;
 
     const painting = PAINTINGS[state.demoIndex];
     el.demoCaption.textContent = '«' + painting.title + '» · ' + painting.year;
@@ -580,13 +583,23 @@ import {
 
     const particleFrame = createParticleFrame(cfg, h, prefersReduced);
     demo.group.add(particleFrame.points);
-    demo.effect = { frame: particleFrame, lenticular: null };
+    demo.effect = {
+      painting: painting,
+      group: demo.group,
+      frame: particleFrame,
+      frameMesh: frame,
+      plane: null,
+      lenticular: null,
+      appearStart: demo.clock.elapsedTime,
+      tilt: new THREE.Vector2(0, 0)
+    };
 
     const build = painting.depth ? createLenticular(painting) : createPlainPlane(painting);
     build.then((plane) => {
       plane.mesh.position.z = 0.001;
       demo.group.add(plane.mesh);
-      if (plane.uniforms) demo.effect.lenticular = plane;
+      demo.effect.plane = plane;
+      if (painting.depth) demo.effect.lenticular = plane;
       resizeDemoCanvas();
     }).catch((error) => {
       console.warn('Не удалось загрузить полотно «' + painting.title + '»', error);
@@ -611,25 +624,32 @@ import {
     }
   }
 
-  // наклон демо-сцены: курсор/касание по сцене и гироскоп телефона
-  el.demoStage.addEventListener('pointermove', (e) => {
-    const rect = el.demoGl.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
-    demo.target.set(
-      THREE.MathUtils.clamp(nx, -1, 1) * 0.6,
-      THREE.MathUtils.clamp(-ny, -1, 1) * 0.5
-    );
+  // Поворот полотна и параллакс — перетаскиванием пальца/курсора по экрану.
+  // Работает и в AR, и в демо; кнопки и карточка экспоната не перехватываются.
+  let dragId = null;
+  let dragLast = null;
+
+  window.addEventListener('pointerdown', (e) => {
+    if (!state.current && !state.demo) return;
+    if (e.target.closest('button, a, .ar-sheet, .ar-top, .demo-stage__controls')) return;
+    dragId = e.pointerId;
+    dragLast = { x: e.clientX, y: e.clientY };
   });
-  el.demoStage.addEventListener('pointerleave', () => demo.target.set(0, 0));
-  window.addEventListener('deviceorientation', (e) => {
-    if (!state.demo || e.gamma == null || e.beta == null) return;
-    demo.target.set(
-      THREE.MathUtils.clamp(e.gamma / 30, -1, 1) * 0.6,
-      THREE.MathUtils.clamp((e.beta - 45) / 30, -1, 1) * 0.5
-    );
+
+  window.addEventListener('pointermove', (e) => {
+    if (dragId !== e.pointerId || !dragLast) return;
+    const dx = (e.clientX - dragLast.x) / Math.max(320, window.innerWidth) * 3;
+    const dy = (e.clientY - dragLast.y) / Math.max(320, window.innerHeight) * 3;
+    dragLast = { x: e.clientX, y: e.clientY };
+    state.drag.x = THREE.MathUtils.clamp(state.drag.x + dx, -1.2, 1.2);
+    state.drag.y = THREE.MathUtils.clamp(state.drag.y - dy, -1.2, 1.2);
   });
+
+  function endDrag(e) {
+    if (dragId === e.pointerId) { dragId = null; dragLast = null; }
+  }
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
 
   /* =========================================================
      Обработчики
@@ -657,7 +677,7 @@ import {
   });
 
   el.helpBtn.addEventListener('click', () => {
-    toast('Держите камеру на расстоянии 1–1,5 м, картина должна целиком попадать в кадр', 4200);
+    toast('Наведите камеру на картину. Когда она проявится — поворачивайте её перетаскиванием пальца по экрану', 5200);
   });
 
   window.addEventListener('resize', () => {
