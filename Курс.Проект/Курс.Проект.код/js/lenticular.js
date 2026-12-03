@@ -1,21 +1,30 @@
 /**
- * Лентикулярный эффект («стереофото») для AR-сцены.
+ * Рельефный 3D-параллакс (Parallax Occlusion Mapping) для AR- и демо-сцены.
  *
- * Полотно НЕ режется на слои: целиком рисуется одной плоскостью, а шейдер
- * смещает выборку пикселей по гладкой карте глубины пропорционально наклону
- * камеры. Ближние планы смещаются сильнее дальних — возникает объём и плавное
- * «переливание», как у лентикулярной печати. Плюс блик, скользящий по полотну
- * вместе с наклоном.
+ * Полотно рисуется единой плоскостью, а фрагментный шейдер трассирует
+ * реальный 3D-луч от камеры в локальном пространстве картины через карту
+ * глубины (28 линейных шагов + 6 шагов бинарного поиска).
  *
- * Здесь же — система частиц, собранные в рамку вокруг полотна (частицы
- * режима галереи удалены, в AR они живут только как рамка).
+ * Преимущества перед одношаговым сдвигом UV:
+ *  - передние планы смещаются жёстко и корректно перекрывают фон (нет эффекта
+ *    «резинового зеркала», складок и сплющивания фигур);
+ *  - карта глубины и цвет используют единое пространство UV (без рассинхрона);
+ *  - на острых углах обзора (>52°) рельеф плавно затухает, сохраняя чистую
+ *    3D-перспективу — например, анаморфный череп на «Послах» Гольбейна при
+ *    сильном повороте приобретает правильную анатомическую форму;
+ *  - включены mipmaps и анизотропная фильтрация, чтобы полотно оставалось
+ *    чётким даже под углом 75–78°.
  */
 import * as THREE from 'three';
 
+const CACHE_VER = '20261203e';
+
 const VERT = /* glsl */`
   varying vec2 vUv;
+  varying vec3 vLocalPos;
   void main() {
     vUv = uv;
+    vLocalPos = position;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
@@ -24,75 +33,188 @@ const FRAG = /* glsl */`
   precision highp float;
   uniform sampler2D uMap;
   uniform sampler2D uDepth;
-  uniform vec2 uTilt;        // сглаженный наклон камеры, -1..1
-  uniform float uStrength;   // максимальный сдвиг выборки в долях полотна
-  uniform float uSheen;      // сила блика
-  uniform float uTime;
-  uniform float uOpacity;    // плавное проявление при распознавании
+  uniform vec3 uLocalCam;     // позиция камеры в локальных координатах полотна
+  uniform float uAspect;      // width / height полотна
+  uniform float uDepthScale;  // глубина рельефа в долях ширины полотна
+  uniform float uFocusDepth;  // плоскость нулевого параллакса (z = 0)
+  uniform float uSheen;       // мягкий музейный блик лака
+  uniform float uOpacity;     // плавное проявление при распознавании
   varying vec2 vUv;
+  varying vec3 vLocalPos;
 
   void main() {
-    vec2 uv = vUv;
-    float d = texture2D(uDepth, uv).r;
+    vec3 V = normalize(uLocalCam - vLocalPos);
 
-    // зум: смещённая выборка не выходит за края полотна
-    vec2 base = (uv - 0.5) * 0.86 + 0.5;
-    vec2 shift = uTilt * uStrength * (d - 0.42);
-    vec2 suv = clamp(base + shift, vec2(0.002), vec2(0.998));
-    vec3 col = texture2D(uMap, suv).rgb;
+    // Плавное затухание внутреннего рельефа на экстремально острых углах:
+    // до ~50° работает полный 3D-параллакс, к 75°+ остаётся точная плоская
+    // перспективная проекция (идеально для анаморфозы «Послов» Гольбейна).
+    float grazing = smoothstep(0.24, 0.62, V.z);
+    float vz = max(V.z, 0.55);
 
-    // блик: световая полоса ползёт по полотну вслед за наклоном
-    float band = uv.x * 0.75 + uv.y * 0.30;
-    float center = 0.52 + uTilt.x * 0.55 + uTilt.y * 0.20 + sin(uTime * 0.35) * 0.04;
-    float sheen = exp(-pow((band - center) * 3.2, 2.0));
-    col += uSheen * sheen * vec3(1.0, 0.93, 0.78);
+    vec2 parallax = vec2(V.x, V.y * uAspect) / vz * (uDepthScale * grazing);
+    float pLen = length(parallax);
+    if (pLen > 0.058) {
+      parallax *= 0.058 / pLen;
+    }
+
+    // Закрепляем самую кромку холста (4%) в плоскости рамы — без обрезки
+    // полотна и без «отрыва» краёв от багета.
+    float border = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
+    float edgePin = smoothstep(0.0, 0.04, border);
+    parallax *= edgePin;
+
+    vec2 hitUv = vUv;
+
+    if (dot(parallax, parallax) > 1e-7) {
+      const int STEPS = 28;
+      vec2 uvStart = vUv + parallax * (1.0 - uFocusDepth);
+      vec2 uvEnd   = vUv - parallax * uFocusDepth;
+      vec2 stepUv  = (uvEnd - uvStart) / float(STEPS);
+      float stepH  = 1.0 / float(STEPS);
+
+      vec2 curUv = uvStart;
+      float curH = 1.0;
+      float prevH = 1.0;
+      float curD = texture2D(uDepth, clamp(curUv, 0.001, 0.999)).r;
+
+      bool hit = false;
+      for (int i = 0; i < STEPS; i++) {
+        if (curD >= curH) {
+          hit = true;
+          break;
+        }
+        prevH = curH;
+        curUv += stepUv;
+        curH -= stepH;
+        curD = texture2D(uDepth, clamp(curUv, 0.001, 0.999)).r;
+      }
+
+      if (hit && curH < 1.0) {
+        vec2 loUv = curUv - stepUv;
+        float loH = prevH;
+        vec2 hiUv = curUv;
+        float hiH = curH;
+        for (int j = 0; j < 6; j++) {
+          vec2 midUv = 0.5 * (loUv + hiUv);
+          float midH = 0.5 * (loH + hiH);
+          float midD = texture2D(uDepth, clamp(midUv, 0.001, 0.999)).r;
+          if (midD >= midH) {
+            hiUv = midUv;
+            hiH = midH;
+          } else {
+            loUv = midUv;
+            loH = midH;
+          }
+        }
+        hitUv = 0.5 * (loUv + hiUv);
+      } else {
+        hitUv = curUv;
+      }
+    }
+
+    vec3 col = texture2D(uMap, clamp(hitUv, 0.001, 0.999)).rgb;
+
+    // Мягкий блик музейного освещения по вектору полуугла (Blinn-Phong)
+    vec3 L = normalize(vec3(0.22, 0.36, 0.91));
+    vec3 H = normalize(V + L);
+    float spec = pow(max(H.z, 0.0), 20.0) * smoothstep(0.18, 0.55, V.z);
+    col += uSheen * spec * vec3(1.0, 0.95, 0.85);
 
     gl_FragColor = vec4(col, uOpacity);
   }
 `;
 
-function loadTexture(url) {
+function withCacheVersion(url) {
+  return url + (url.indexOf('?') >= 0 ? '&' : '?') + 'v=' + CACHE_VER;
+}
+
+function loadColorTexture(url, maxAnisotropy) {
   return new Promise((resolve, reject) => {
     new THREE.TextureLoader().load(url, (texture) => {
       // значения текстуры отдаём как есть: шейдер пишет цвет без перекодирования
       texture.colorSpace = THREE.NoColorSpace;
-      texture.minFilter = THREE.LinearFilter;
+      texture.generateMipmaps = true;
+      texture.minFilter = THREE.LinearMipmapLinearFilter;
+      texture.magFilter = THREE.LinearFilter;
+      texture.anisotropy = Math.min(16, maxAnisotropy || 8);
+      texture.wrapS = THREE.ClampToEdgeWrapping;
+      texture.wrapT = THREE.ClampToEdgeWrapping;
+      resolve(texture);
+    }, undefined, reject);
+  });
+}
+
+function loadDepthTexture(url) {
+  return new Promise((resolve, reject) => {
+    new THREE.TextureLoader().load(withCacheVersion(url), (texture) => {
+      texture.colorSpace = THREE.NoColorSpace;
       texture.generateMipmaps = false;
+      texture.minFilter = THREE.LinearFilter;
+      texture.magFilter = THREE.LinearFilter;
+      texture.wrapS = THREE.ClampToEdgeWrapping;
+      texture.wrapT = THREE.ClampToEdgeWrapping;
       resolve(texture);
     }, undefined, reject);
   });
 }
 
 /**
- * Плоскость полотна с лентикулярным шейдером.
- * @returns {Promise<{mesh: THREE.Mesh, uniforms: object}>}
+ * Плоскость полотна с рельефным POM-шейдером.
+ * @returns {Promise<{mesh: THREE.Mesh, uniforms: object, _camTmp: THREE.Vector3}>}
  */
-export async function createLenticular(painting) {
+export async function createLenticular(painting, renderer) {
+  const maxAniso = renderer && renderer.capabilities
+    ? renderer.capabilities.getMaxAnisotropy()
+    : 8;
   const [map, depth] = await Promise.all([
-    loadTexture(painting.image),
-    loadTexture(painting.depth)
+    loadColorTexture(painting.image, maxAniso),
+    loadDepthTexture(painting.depth)
   ]);
+  const depthScale = typeof painting.depthScale === 'number' ? painting.depthScale : 0.056;
   const uniforms = {
     uMap: { value: map },
     uDepth: { value: depth },
-    uTilt: { value: new THREE.Vector2(0, 0) },
-    uStrength: { value: 0.13 },
-    uSheen: { value: 0.12 },
-    uTime: { value: 0 },
+    uLocalCam: { value: new THREE.Vector3(0, 0, 2.6) },
+    uAspect: { value: painting.aspect },
+    uDepthScale: { value: depthScale },
+    uFocusDepth: { value: 0.50 },
+    uSheen: { value: 0.065 },
     uOpacity: { value: 0 }
   };
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1 / painting.aspect),
     new THREE.ShaderMaterial({
-      uniforms, vertexShader: VERT, fragmentShader: FRAG, transparent: true
+      uniforms,
+      vertexShader: VERT,
+      fragmentShader: FRAG,
+      transparent: true
     })
   );
-  return { mesh, uniforms };
+  return { mesh, uniforms, _camTmp: new THREE.Vector3() };
+}
+
+/**
+ * Обновляет позицию камеры в локальных координатах полотна для физически
+ * точного параллакса.
+ */
+export function updateLenticularCamera(plane, camera) {
+  if (!plane || !plane.mesh || !plane.uniforms || !plane.uniforms.uLocalCam) return;
+  if (!camera) {
+    plane.uniforms.uLocalCam.value.set(0, 0, 2.6);
+    return;
+  }
+  plane.mesh.updateWorldMatrix(true, false);
+  plane._camTmp.copy(camera.position);
+  plane.mesh.worldToLocal(plane._camTmp);
+  plane.uniforms.uLocalCam.value.copy(plane._camTmp);
 }
 
 /** Обычная плоскость полотна (для картин без карты глубины). */
-export async function createPlainPlane(painting) {
-  const map = await loadTexture(painting.image);
+export async function createPlainPlane(painting, renderer) {
+  const maxAniso = renderer && renderer.capabilities
+    ? renderer.capabilities.getMaxAnisotropy()
+    : 8;
+  const map = await loadColorTexture(painting.image, maxAniso);
   // pass-through шейдер: цвет текстуры уходит в кадр без перекодирования,
   // иначе вывод рендерера в sRGB выцветает полотно (двойное преобразование)
   const uniforms = { uMap: { value: map }, uOpacity: { value: 0 } };

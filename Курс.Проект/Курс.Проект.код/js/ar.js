@@ -15,8 +15,9 @@
 import * as THREE from 'three';
 import { MindARThree } from '../vendor/mindar-image-three.prod.js';
 import {
-  createLenticular, createPlainPlane, createParticleFrame, updateParticleFrame
-} from './lenticular.js?v=20261202d';
+  createLenticular, createPlainPlane, createParticleFrame,
+  updateParticleFrame, updateLenticularCamera
+} from './lenticular.js?v=20261203e';
 
 (function () {
   'use strict';
@@ -225,9 +226,12 @@ import {
       tilt: new THREE.Vector2(0, 0)
     };
 
-    // Полотно поверх мишени: с лентикулярным объёмом при наличии карты
+    // Полотно поверх мишени: с рельефным 3D-параллаксом при наличии карты
     // глубины, иначе обычная плоскость. Частицы-рамка вылетают от периметра.
-    const build = painting.depth ? createLenticular(painting) : createPlainPlane(painting);
+    const renderer = overlay.renderer || (state.mindar && state.mindar.renderer) || null;
+    const build = painting.depth
+      ? createLenticular(painting, renderer)
+      : createPlainPlane(painting, renderer);
     build.then((plane) => {
       plane.mesh.position.z = 0.001;
       group.add(plane.mesh);
@@ -241,8 +245,10 @@ import {
   }
 
   const ZERO_TILT = { x: 0, y: 0 };
+  const MAX_YAW = 1.37;    // ±78.5° — достаточно для анаморфозы «Послов» Гольбейна
+  const MAX_PITCH = 0.72;  // ±41°
 
-  function updateEffect(effect, time) {
+  function updateEffect(effect, time, camera) {
     updateParticleFrame(effect.frame, time);
 
     // плавное проявление полотна и рамки при распознавании
@@ -258,18 +264,20 @@ import {
     const active = state.current === effect.painting ||
       (state.demo && PAINTINGS[state.demoIndex] === effect.painting);
     const target = active ? state.drag : ZERO_TILT;
-    effect.tilt.x += (target.x - effect.tilt.x) * 0.12;
-    effect.tilt.y += (target.y - effect.tilt.y) * 0.12;
-    effect.group.rotation.y = effect.tilt.x * 0.4;
-    effect.group.rotation.x = -effect.tilt.y * 0.3;
+    effect.tilt.x += (target.x - effect.tilt.x) * 0.14;
+    effect.tilt.y += (target.y - effect.tilt.y) * 0.14;
+
+    // лёгкое живое покачивание в покое; плавно затухает при ручном повороте
+    const rotMag = Math.hypot(effect.tilt.x, effect.tilt.y);
+    const swayFade = (active && !prefersReduced) ? Math.max(0, 1 - rotMag / 0.45) : 0;
+    const swayY = Math.sin(time * 0.55) * 0.024 * swayFade;
+    const swayX = Math.cos(time * 0.41) * 0.015 * swayFade;
+
+    effect.group.rotation.y = effect.tilt.x + swayY;
+    effect.group.rotation.x = effect.tilt.y + swayX;
 
     if (effect.lenticular) {
-      const u = effect.lenticular.uniforms;
-      u.uTilt.value.set(
-        effect.tilt.x + Math.sin(time * 0.45) * 0.04,
-        effect.tilt.y + Math.cos(time * 0.33) * 0.03
-      );
-      u.uTime.value = time;
+      updateLenticularCamera(effect.lenticular, camera);
     }
   }
 
@@ -438,7 +446,7 @@ import {
       const t = clock.elapsedTime;
       state.t = t;
       for (let i = 0; i < state.effects.length; i++) {
-        updateEffect(state.effects[i], t);
+        updateEffect(state.effects[i], t, overlay.camera);
       }
       renderer.render(scene, camera);
       if (overlay.renderer) overlay.renderer.render(overlay.scene, overlay.camera);
@@ -609,8 +617,8 @@ import {
     if (demo.renderer) {
       demo.renderer.setSize(cw, ch, false);
       demo.camera.aspect = cw / ch;
-      // вертикальный угол подбираем так, чтобы полотно с рамкой влезало целиком
-      demo.camera.fov = 2 * Math.atan((1 / aspect) * 1.16 / (2 * 2.6)) * 180 / Math.PI;
+      // вертикальный угол подбираем с запасом под перспективу при повороте до 78°
+      demo.camera.fov = 2 * Math.atan((1 / aspect) * 1.42 / (2 * 2.6)) * 180 / Math.PI;
       demo.camera.updateProjectionMatrix();
     }
   }
@@ -620,7 +628,7 @@ import {
     demo.renderer.setAnimationLoop(() => {
       demo.clock.getDelta();
       const t = demo.clock.elapsedTime;
-      if (demo.effect) updateEffect(demo.effect, t);
+      if (demo.effect) updateEffect(demo.effect, t, demo.camera);
       demo.renderer.render(demo.scene, demo.camera);
     });
   }
@@ -683,7 +691,9 @@ import {
       tilt: new THREE.Vector2(0, 0)
     };
 
-    const build = painting.depth ? createLenticular(painting) : createPlainPlane(painting);
+    const build = painting.depth
+      ? createLenticular(painting, demo.renderer)
+      : createPlainPlane(painting, demo.renderer);
     build.then((plane) => {
       plane.mesh.position.z = 0.001;
       demo.group.add(plane.mesh);
@@ -719,25 +729,43 @@ import {
   // Работает и в AR, и в демо; кнопки и карточка экспоната не перехватываются.
   let dragId = null;
   let dragLast = null;
+  let dragMoved = 0;
+  let lastTapTime = 0;
 
   window.addEventListener('pointerdown', (e) => {
     if (!state.current && !state.demo) return;
     if (e.target.closest('button, a, .ar-sheet, .ar-top, .demo-stage__controls')) return;
     dragId = e.pointerId;
     dragLast = { x: e.clientX, y: e.clientY };
+    dragMoved = 0;
   });
 
   window.addEventListener('pointermove', (e) => {
     if (dragId !== e.pointerId || !dragLast) return;
-    const dx = (e.clientX - dragLast.x) / Math.max(320, window.innerWidth) * 3;
-    const dy = (e.clientY - dragLast.y) / Math.max(320, window.innerHeight) * 3;
+    const rawDx = e.clientX - dragLast.x;
+    const rawDy = e.clientY - dragLast.y;
+    dragMoved += Math.hypot(rawDx, rawDy);
+    const dx = rawDx / Math.max(320, window.innerWidth) * 2.8;
+    const dy = rawDy / Math.max(320, window.innerHeight) * 2.0;
     dragLast = { x: e.clientX, y: e.clientY };
-    state.drag.x = THREE.MathUtils.clamp(state.drag.x + dx, -1.2, 1.2);
-    state.drag.y = THREE.MathUtils.clamp(state.drag.y - dy, -1.2, 1.2);
+    state.drag.x = THREE.MathUtils.clamp(state.drag.x + dx, -MAX_YAW, MAX_YAW);
+    state.drag.y = THREE.MathUtils.clamp(state.drag.y + dy, -MAX_PITCH, MAX_PITCH);
   });
 
   function endDrag(e) {
-    if (dragId === e.pointerId) { dragId = null; dragLast = null; }
+    if (dragId !== e.pointerId) return;
+    if (dragMoved < 8) {
+      const now = performance.now();
+      if (now - lastTapTime < 320) {
+        state.drag.x = 0;
+        state.drag.y = 0;
+        lastTapTime = 0;
+      } else {
+        lastTapTime = now;
+      }
+    }
+    dragId = null;
+    dragLast = null;
   }
   window.addEventListener('pointerup', endDrag);
   window.addEventListener('pointercancel', endDrag);
