@@ -16,8 +16,8 @@ import * as THREE from 'three';
 import { MindARThree } from '../vendor/mindar-image-three.prod.js';
 import {
   createLenticular, createPlainPlane, createParticleFrame,
-  updateParticleFrame, updateLenticularCamera
-} from './lenticular.js?v=20261203e';
+  updateParticleFrame, updateLenticularRelief
+} from './lenticular.js?v=20261203f';
 
 (function () {
   'use strict';
@@ -208,6 +208,7 @@ import {
       })
     );
     frame.position.z = 0.004;
+    frame.renderOrder = 2;
     group.add(frame);
 
     const particleFrame = createParticleFrame(cfg, h, prefersReduced);
@@ -267,17 +268,19 @@ import {
     effect.tilt.x += (target.x - effect.tilt.x) * 0.14;
     effect.tilt.y += (target.y - effect.tilt.y) * 0.14;
 
-    // лёгкое живое покачивание в покое; плавно затухает при ручном повороте
+    // живое покачивание в покое (сразу раскрывает 3D-объём); плавно затухает при ручном повороте
     const rotMag = Math.hypot(effect.tilt.x, effect.tilt.y);
-    const swayFade = (active && !prefersReduced) ? Math.max(0, 1 - rotMag / 0.45) : 0;
-    const swayY = Math.sin(time * 0.55) * 0.024 * swayFade;
-    const swayX = Math.cos(time * 0.41) * 0.015 * swayFade;
+    const swayFade = (active && !prefersReduced) ? Math.max(0, 1 - rotMag / 0.35) : 0;
+    const swayY = Math.sin(time * 0.72) * 0.085 * swayFade;
+    const swayX = Math.cos(time * 0.53) * 0.038 * swayFade;
 
-    effect.group.rotation.y = effect.tilt.x + swayY;
-    effect.group.rotation.x = effect.tilt.y + swayX;
+    const rotY = effect.tilt.x + swayY;
+    const rotX = effect.tilt.y + swayX;
+    effect.group.rotation.y = rotY;
+    effect.group.rotation.x = rotX;
 
     if (effect.lenticular) {
-      updateLenticularCamera(effect.lenticular, camera);
+      updateLenticularRelief(effect.lenticular, rotY, rotX);
     }
   }
 
@@ -676,6 +679,7 @@ import {
       })
     );
     frame.position.z = 0.004;
+    frame.renderOrder = 2;
     demo.group.add(frame);
 
     const particleFrame = createParticleFrame(cfg, h, prefersReduced);
