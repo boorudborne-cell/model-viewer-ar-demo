@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0d0c0a">
   <title>AR-режим — Ожившие картины</title>
-  <link rel="stylesheet" href="css/main.css?v=20261203f">
-  <link rel="stylesheet" href="css/ar.css?v=20261203f">
+  <link rel="stylesheet" href="css/main.css?v=20261204a">
+  <link rel="stylesheet" href="css/ar.css?v=20261204a">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 </head>
 <body class="ar-page">
@@ -16,7 +16,7 @@
 
     <!-- верхняя панель -->
     <header class="ar-top">
-      <a class="ar-back" href="index.html?v=20261203f" aria-label="Вернуться на главную">
+      <a class="ar-back" href="index.html?v=20261204a" aria-label="Вернуться на главную">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span>Галерея</span>
       </a>
@@ -35,50 +35,73 @@
       <span class="ar-reticle__line"></span>
     </div>
 
-    <!-- карточка экспоната -->
-    <section class="ar-sheet" id="sheet" aria-live="polite" hidden>
-      <div class="ar-sheet__head">
-        <div>
-          <h2 class="ar-sheet__title" id="sheetTitle"></h2>
-          <p class="ar-sheet__meta" id="sheetMeta"></p>
+    <!-- карточка экспоната (выдвижная шторка) -->
+    <section class="ar-sheet" id="sheet" aria-live="polite" aria-expanded="false" hidden>
+      <button class="ar-sheet__handle" id="sheetHandle" type="button"
+              aria-label="Развернуть информацию о картине" aria-controls="sheetBody" aria-expanded="false">
+        <span class="ar-sheet__bar" aria-hidden="true">
+          <svg class="ar-sheet__arrow" viewBox="0 0 120 18" preserveAspectRatio="none" focusable="false">
+            <path d="M6 14 L60 4 L114 14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+      </button>
+      <div class="ar-sheet__body" id="sheetBody">
+        <div class="ar-sheet__col ar-sheet__col--info">
+          <div class="ar-sheet__head">
+            <div class="ar-sheet__heading">
+              <h2 class="ar-sheet__title" id="sheetTitle"></h2>
+              <p class="ar-sheet__meta" id="sheetMeta"></p>
+            </div>
+            <button class="ar-icon-btn" id="sheetClose" type="button" aria-label="Свернуть карточку">×</button>
+          </div>
+          <dl class="ar-sheet__facts">
+            <div><dt>Техника</dt><dd id="sheetTechnique"></dd></div>
+            <div><dt>Размер</dt><dd id="sheetSize"></dd></div>
+            <div><dt>Музей</dt><dd id="sheetMuseum"></dd></div>
+          </dl>
         </div>
-        <button class="ar-icon-btn" id="sheetClose" type="button" aria-label="Свернуть карточку">×</button>
-      </div>
-      <p class="ar-sheet__text" id="sheetText"></p>
-      <div class="ar-sheet__actions">
-        <button class="btn btn--gold" id="guideBtn" type="button">▶ Аудиогид</button>
-        <button class="btn btn--ghost" id="shotBtn" type="button">Снимок</button>
+        <div class="ar-sheet__col ar-sheet__col--desc">
+          <p class="ar-sheet__text" id="sheetText"></p>
+          <div class="ar-sheet__actions">
+            <button class="btn btn--gold" id="guideBtn" type="button">▶ Аудиогид</button>
+            <button class="btn btn--ghost" id="shotBtn" type="button">Снимок</button>
+          </div>
+        </div>
       </div>
     </section>
 
     <!-- стартовый экран -->
     <div class="ar-screen" id="startScreen">
-      <div class="ar-panel">
-        <p class="eyebrow">Дополненная реальность</p>
-        <h1 class="ar-panel__title">Оживите картину</h1>
-        <p class="ar-panel__text">
-          Приложение распознаёт репродукции из коллекции и накладывает поверх них анимацию.
-          Понадобится смартфон с камерой и браузер Chrome или Safari.
-        </p>
-        <div class="ar-selected" id="selectedPainting" hidden>
-          <img id="selectedThumb" alt="">
-          <div>
-            <p class="ar-selected__label">Выбрана картина</p>
-            <p class="ar-selected__title" id="selectedTitle"></p>
+      <div class="ar-panel ar-panel--start">
+        <div class="ar-panel__col">
+          <p class="eyebrow">Дополненная реальность</p>
+          <h1 class="ar-panel__title">Оживите картину</h1>
+          <p class="ar-panel__text">
+            Приложение распознаёт репродукции из коллекции и накладывает поверх них анимацию.
+            Понадобится смартфон с камерой и браузер Chrome или Safari.
+          </p>
+          <div class="ar-selected" id="selectedPainting" hidden>
+            <img id="selectedThumb" alt="">
+            <div>
+              <p class="ar-selected__label">Выбрана картина</p>
+              <p class="ar-selected__title" id="selectedTitle"></p>
+            </div>
           </div>
         </div>
-        <ol class="ar-panel__list">
-          <li>Разрешите доступ к камере.</li>
-          <li>Держите телефон на расстоянии 1–1,5 м от картины.</li>
-          <li>Дождитесь появления анимации и карточки экспоната.</li>
-        </ol>
-        <div class="ar-panel__actions">
-          <button class="btn btn--gold" id="startBtn" type="button">Начать</button>
-          <button class="btn btn--ghost" id="demoStartBtn" type="button">Демо-режим</button>
+        <div class="ar-panel__col">
+          <ol class="ar-panel__list">
+            <li>Разрешите доступ к камере.</li>
+            <li>Держите телефон на расстоянии 1–1,5 м от картины.</li>
+            <li>Дождитесь появления анимации и потяните нижнюю панель вверх.</li>
+          </ol>
+          <div class="ar-panel__actions">
+            <button class="btn btn--gold" id="startBtn" type="button">Начать</button>
+            <button class="btn btn--ghost" id="demoStartBtn" type="button">Демо-режим</button>
+          </div>
+          <p class="ar-panel__note">
+            Демо-режим показывает эффект без камеры — удобно для презентации на компьютере.
+          </p>
         </div>
-        <p class="ar-panel__note">
-          Демо-режим показывает эффект без камеры — удобно для презентации на компьютере.
-        </p>
       </div>
     </div>
 
@@ -130,8 +153,8 @@
       }
     }
   </script>
-  <script src="js/data.js?v=20261203f"></script>
-  <script src="js/effects.js?v=20261203f"></script>
-  <script type="module" src="js/ar.js?v=20261203f"></script>
+  <script src="js/data.js?v=20261204a"></script>
+  <script src="js/effects.js?v=20261204a"></script>
+  <script type="module" src="js/ar.js?v=20261204a"></script>
 </body>
 </html>

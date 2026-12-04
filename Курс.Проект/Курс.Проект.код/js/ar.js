@@ -42,8 +42,13 @@ import {
     selectedThumb: document.getElementById('selectedThumb'),
     selectedTitle: document.getElementById('selectedTitle'),
     sheet: document.getElementById('sheet'),
+    sheetHandle: document.getElementById('sheetHandle'),
+    sheetBody: document.getElementById('sheetBody'),
     sheetTitle: document.getElementById('sheetTitle'),
     sheetMeta: document.getElementById('sheetMeta'),
+    sheetTechnique: document.getElementById('sheetTechnique'),
+    sheetSize: document.getElementById('sheetSize'),
+    sheetMuseum: document.getElementById('sheetMuseum'),
     sheetText: document.getElementById('sheetText'),
     sheetClose: document.getElementById('sheetClose'),
     guideBtn: document.getElementById('guideBtn'),
@@ -74,6 +79,8 @@ import {
     demo: false,
     demoIndex: 0,
     current: null,
+    sheetOpen: false,
+    sheetPaintingId: null,
     sheetTimer: 0,
     captureRequested: false,
     speech: null,
@@ -100,17 +107,58 @@ import {
     el.status.textContent = text;
   }
 
-  function openSheet(painting) {
-    el.sheetTitle.textContent = '«' + painting.title + '»';
-    el.sheetMeta.textContent = painting.author + ', ' + painting.year + ' · ' + painting.technique;
-    el.sheetText.textContent = painting.description;
-    el.guideBtn.textContent = '▶ Аудиогид';
-    show(el.sheet);
+  function isMobileViewport() {
+    return window.matchMedia('(max-width: 900px), (max-height: 540px)').matches;
+  }
+
+  function syncSheetMetrics() {
+    if (!el.sheet || !el.sheetHandle || el.sheet.hidden) return;
+    const handleH = Math.ceil(el.sheetHandle.offsetHeight || 52);
+    el.sheet.style.setProperty('--sheet-handle-h', handleH + 'px');
+  }
+
+  function setSheetOpen(open) {
+    state.sheetOpen = Boolean(open);
+    el.sheet.classList.toggle('is-open', state.sheetOpen);
+    el.sheet.style.removeProperty('--sheet-y');
+    el.sheet.setAttribute('aria-expanded', String(state.sheetOpen));
+    if (el.sheetHandle) {
+      el.sheetHandle.setAttribute('aria-expanded', String(state.sheetOpen));
+      el.sheetHandle.setAttribute(
+        'aria-label',
+        state.sheetOpen ? 'Свернуть информацию о картине' : 'Развернуть информацию о картине'
+      );
+    }
     if (state.demo) requestAnimationFrame(resizeDemoCanvas);
   }
 
-  function closeSheet() {
+  function openSheet(painting) {
+    if (state.sheetPaintingId !== painting.id) {
+      stopSpeech();
+      state.sheetPaintingId = painting.id;
+    }
+    el.sheetTitle.textContent = '«' + painting.title + '»';
+    el.sheetMeta.textContent = painting.author + ', ' + painting.year;
+    if (el.sheetTechnique) el.sheetTechnique.textContent = painting.technique || '—';
+    if (el.sheetSize) el.sheetSize.textContent = painting.size || '—';
+    if (el.sheetMuseum) el.sheetMuseum.textContent = painting.museum || '—';
+    el.sheetText.textContent = painting.description;
+    if (!state.speech) el.guideBtn.textContent = '▶ Аудиогид';
+    if (el.sheetBody) el.sheetBody.scrollTop = 0;
+    show(el.sheet);
+    syncSheetMetrics();
+    setSheetOpen(!isMobileViewport());
+    if (state.demo) requestAnimationFrame(resizeDemoCanvas);
+  }
+
+  function collapseSheet() {
+    setSheetOpen(false);
+  }
+
+  function hideSheet() {
+    setSheetOpen(false);
     hide(el.sheet);
+    state.sheetPaintingId = null;
     stopSpeech();
     if (state.demo) requestAnimationFrame(resizeDemoCanvas);
   }
@@ -141,6 +189,7 @@ import {
     if (window.speechSynthesis) window.speechSynthesis.cancel();
     state.speech = null;
     el.guideBtn.textContent = '▶ Аудиогид';
+    if (el.sheet) el.sheet.classList.remove('is-speaking');
   }
 
   function toggleSpeech(painting) {
@@ -161,6 +210,7 @@ import {
     utterance.onend = utterance.onerror = stopSpeech;
     state.speech = utterance;
     el.guideBtn.textContent = '■ Остановить';
+    if (el.sheet) el.sheet.classList.add('is-speaking');
     window.speechSynthesis.speak(utterance);
     if (state.demo) drawDemoPulse();
   }
@@ -591,10 +641,18 @@ import {
 
   function resizeDemoCanvas() {
     const stage = el.demoStage;
-    // Нижний отступ — по реальной высоте карточки экспоната, иначе на узких экранах
-    // она перекрывает подписи и часть изображения.
-    const sheetSpace = !el.sheet.hidden ? el.sheet.offsetHeight + 20 : 20;
-    stage.style.paddingBottom = Math.min(stage.clientHeight * 0.55, sheetSpace) + 'px';
+    // На мобильном карточка-шторка раскрывается поверх сцены, поэтому резервируем
+    // только высоту её нижней ручки; на десктопе — полную высоту открытой карточки.
+    let sheetSpace = 20;
+    if (!el.sheet.hidden) {
+      const handleH = (el.sheetHandle && el.sheetHandle.offsetHeight) || 52;
+      if (state.sheetOpen && !isMobileViewport()) {
+        sheetSpace = el.sheet.offsetHeight + 24;
+      } else {
+        sheetSpace = handleH + 14;
+      }
+    }
+    stage.style.paddingBottom = Math.min(stage.clientHeight * 0.52, sheetSpace) + 'px';
 
     const stageStyle = getComputedStyle(stage);
     const controls = stage.querySelector('.demo-stage__controls');
@@ -717,7 +775,7 @@ import {
     state.demo = false;
     if (demo.renderer) demo.renderer.setAnimationLoop(null);
     hide(el.demoStage);
-    closeSheet();
+    hideSheet();
     clearOverlay();
     state.current = null;
     if (state.started) {
@@ -775,6 +833,151 @@ import {
   window.addEventListener('pointercancel', endDrag);
 
   /* =========================================================
+     Свайп-шторка карточки экспоната
+     ========================================================= */
+
+  const sheetDrag = {
+    id: null,
+    fromBody: false,
+    engaged: false,
+    startX: 0,
+    startY: 0,
+    lastY: 0,
+    lastTime: 0,
+    velocity: 0,
+    baseY: 0,
+    maxY: 0,
+    currentY: 0,
+    moved: 0,
+    suppressClick: false
+  };
+
+  function getSheetMaxY() {
+    if (!el.sheet || !el.sheetHandle) return 0;
+    return Math.max(0, el.sheet.offsetHeight - el.sheetHandle.offsetHeight);
+  }
+
+  function startSheetDrag(e, fromBody) {
+    if (el.sheet.hidden) return;
+    if (fromBody) {
+      if (!state.sheetOpen) return;
+      if (e.target.closest('button, a')) return;
+      if (el.sheetBody && el.sheetBody.scrollTop > 0) return;
+    }
+    syncSheetMetrics();
+    const maxY = getSheetMaxY();
+    if (maxY <= 0) return;
+
+    sheetDrag.id = e.pointerId;
+    sheetDrag.fromBody = fromBody;
+    sheetDrag.engaged = !fromBody;
+    sheetDrag.startX = e.clientX;
+    sheetDrag.startY = e.clientY;
+    sheetDrag.lastY = e.clientY;
+    sheetDrag.lastTime = performance.now();
+    sheetDrag.velocity = 0;
+    sheetDrag.maxY = maxY;
+    sheetDrag.baseY = state.sheetOpen ? 0 : maxY;
+    sheetDrag.currentY = sheetDrag.baseY;
+    sheetDrag.moved = 0;
+
+    if (!fromBody && el.sheetHandle.setPointerCapture) {
+      try { el.sheetHandle.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    }
+  }
+
+  function moveSheetDrag(e) {
+    if (sheetDrag.id !== e.pointerId) return;
+    const dx = e.clientX - sheetDrag.startX;
+    const dy = e.clientY - sheetDrag.startY;
+    sheetDrag.moved = Math.max(sheetDrag.moved, Math.hypot(dx, dy));
+
+    if (!sheetDrag.engaged) {
+      if (dy > 8 && Math.abs(dy) > Math.abs(dx)) {
+        sheetDrag.engaged = true;
+        sheetDrag.startY = e.clientY;
+      } else if (dy < -8 || Math.abs(dx) > 12) {
+        sheetDrag.id = null;
+        return;
+      } else {
+        return;
+      }
+    }
+
+    if (sheetDrag.moved > 4) {
+      el.sheet.classList.add('is-dragging');
+    }
+
+    const now = performance.now();
+    const dt = now - sheetDrag.lastTime;
+    if (dt > 0) {
+      sheetDrag.velocity = (e.clientY - sheetDrag.lastY) / dt;
+      sheetDrag.lastY = e.clientY;
+      sheetDrag.lastTime = now;
+    }
+
+    const nextY = THREE.MathUtils.clamp(
+      sheetDrag.baseY + (e.clientY - sheetDrag.startY),
+      0,
+      sheetDrag.maxY
+    );
+    sheetDrag.currentY = nextY;
+    el.sheet.style.setProperty('--sheet-y', Math.round(nextY) + 'px');
+  }
+
+  function endSheetDrag(e) {
+    if (sheetDrag.id !== e.pointerId) return;
+    const wasEngaged = sheetDrag.engaged;
+    const wasFromBody = sheetDrag.fromBody;
+    const moved = sheetDrag.moved;
+    const velocity = sheetDrag.velocity;
+    const currentY = sheetDrag.currentY;
+    const maxY = sheetDrag.maxY;
+
+    sheetDrag.id = null;
+    sheetDrag.engaged = false;
+    el.sheet.classList.remove('is-dragging');
+
+    if (!wasEngaged) return;
+
+    if (!wasFromBody) {
+      sheetDrag.suppressClick = true;
+      setTimeout(() => { sheetDrag.suppressClick = false; }, 160);
+    }
+
+    if (!wasFromBody && moved < 8) {
+      setSheetOpen(!state.sheetOpen);
+      return;
+    }
+
+    let open = state.sheetOpen;
+    if (velocity < -0.32) {
+      open = true;
+    } else if (velocity > 0.32) {
+      open = false;
+    } else if (state.sheetOpen) {
+      open = currentY < Math.min(maxY * 0.25, 84);
+    } else {
+      open = (maxY - currentY) > Math.min(maxY * 0.2, 56);
+    }
+    setSheetOpen(open);
+  }
+
+  if (el.sheetHandle) {
+    el.sheetHandle.addEventListener('pointerdown', (e) => startSheetDrag(e, false));
+    el.sheetHandle.addEventListener('click', () => {
+      if (sheetDrag.suppressClick) return;
+      setSheetOpen(!state.sheetOpen);
+    });
+  }
+  if (el.sheetBody) {
+    el.sheetBody.addEventListener('pointerdown', (e) => startSheetDrag(e, true));
+  }
+  window.addEventListener('pointermove', moveSheetDrag);
+  window.addEventListener('pointerup', endSheetDrag);
+  window.addEventListener('pointercancel', endSheetDrag);
+
+  /* =========================================================
      Обработчики
      ========================================================= */
 
@@ -787,7 +990,7 @@ import {
   el.demoNext.addEventListener('click', () => showDemo(state.demoIndex + 1));
   el.demoExit.addEventListener('click', hideDemo);
 
-  el.sheetClose.addEventListener('click', closeSheet);
+  el.sheetClose.addEventListener('click', collapseSheet);
 
   el.guideBtn.addEventListener('click', () => {
     const painting = state.current || PAINTINGS[state.demoIndex];
@@ -800,13 +1003,21 @@ import {
   });
 
   el.helpBtn.addEventListener('click', () => {
-    toast('Наведите камеру на картину: она проявится и останется на экране. Поворачивайте её перетаскиванием пальца', 5200);
+    toast('Наведите камеру на картину: она проявится на экране. Потяните нижнюю стрелку вверх для описания и аудиогида', 5200);
   });
 
-  window.addEventListener('resize', () => {
+  function handleViewportChange() {
+    syncSheetMetrics();
     if (state.demo) resizeDemoCanvas();
     if (state.started) resizeOverlay();
+  }
+
+  window.addEventListener('resize', handleViewportChange);
+  window.addEventListener('orientationchange', () => {
+    setTimeout(handleViewportChange, 80);
+    setTimeout(handleViewportChange, 260);
   });
+  window.addEventListener('pagehide', stopSpeech);
 
   // Предзагрузка голосов синтеза речи (в некоторых браузерах они приходят асинхронно)
   if (window.speechSynthesis) window.speechSynthesis.getVoices();
