@@ -14,7 +14,7 @@
   const painting = paintings[index];
 
   if (!painting) {
-    document.body.innerHTML = '<p style="padding:40px">Картина не найдена. <a href="index.html?v=20261204c">Вернуться в галерею</a></p>';
+    document.body.innerHTML = '<p style="padding:40px">Картина не найдена. <a href="index.html?v=20261204d">Вернуться в галерею</a></p>';
     return;
   }
 
@@ -88,9 +88,9 @@
 
   const prev = paintings[(index - 1 + paintings.length) % paintings.length];
   const next = paintings[(index + 1) % paintings.length];
-  $('prevLink').href = 'painting.html?id=' + prev.id + '&v=20261204c';
+  $('prevLink').href = 'painting.html?id=' + prev.id + '&v=20261204d';
   $('prevLink').textContent = '‹ «' + prev.title + '»';
-  $('nextLink').href = 'painting.html?id=' + next.id + '&v=20261204c';
+  $('nextLink').href = 'painting.html?id=' + next.id + '&v=20261204d';
   $('nextLink').textContent = '«' + next.title + '» ›';
 
   /* ---------- AR-кнопка, только если устройство поддерживает ---------- */
@@ -99,10 +99,10 @@
     const caps = await window.GalleryCaps.detect();
     if (!caps.ar) return;
     const headerCta = $('headerCta');
-    headerCta.href = 'ar.html?target=' + painting.targetIndex + '&v=20261204c';
+    headerCta.href = 'ar.html?target=' + painting.targetIndex + '&v=20261204d';
     headerCta.hidden = false;
     const link = $('arLink');
-    link.href = 'ar.html?target=' + painting.targetIndex + '&v=20261204c';
+    link.href = 'ar.html?target=' + painting.targetIndex + '&v=20261204d';
     link.hidden = false;
   })();
 })();

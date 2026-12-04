@@ -29,7 +29,11 @@ html, body.ar-page { height: 100%; }
   pointer-events: none;
 }
 
-.ar-page, .ar-root, .ar-container { touch-action: none; }
+.ar-page, .ar-root, .ar-container, .ar-container canvas, .ar-container video, .demo-stage, .demo-stage__frame {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
 
 /* ---------- верхняя панель ---------- */
 .ar-top {
@@ -442,6 +446,8 @@ html, body.ar-page { height: 100%; }
   letter-spacing: .14em;
   text-transform: uppercase;
   color: var(--gold-soft);
+  pointer-events: none;
+  user-select: none;
 }
 
 .demo-stage__controls {

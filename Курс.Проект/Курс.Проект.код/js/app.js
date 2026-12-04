@@ -23,7 +23,7 @@
   function cardTemplate(painting, showBadge) {
     const badge = showBadge ? '<span class="card__badge">AR</span>' : '';
     return (
-      '<a class="card" role="listitem" href="painting.html?id=' + painting.id + '&v=20261204c">' +
+      '<a class="card" role="listitem" href="painting.html?id=' + painting.id + '&v=20261204d">' +
         '<div class="card__pic">' + badge +
           '<img src="' + painting.thumb + '" alt="«' + painting.title + '» — ' + painting.author + '" loading="lazy">' +
         '</div>' +

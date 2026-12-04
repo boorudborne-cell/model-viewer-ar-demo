@@ -86,7 +86,8 @@ import {
     speech: null,
     toastTimer: 0,
     t: 0,
-    drag: { x: 0, y: 0 }
+    drag: { x: 0, y: 0 },
+    zoom: 1
   };
 
   /* =========================================================
@@ -291,12 +292,14 @@ import {
       group: group,
       frame: particleFrame,
       frameMesh: frame,
+      particleBaseSize: particleFrame.material.size,
       config: cfg,
       height: h,
       plane: null,
       lenticular: null,
       appearStart: null,
-      tilt: new THREE.Vector2(0, 0)
+      tilt: new THREE.Vector2(0, 0),
+      zoom: MIN_ZOOM
     };
 
     // Полотно поверх мишени: с рельефным 3D-параллаксом при наличии карты
@@ -320,6 +323,8 @@ import {
   const ZERO_TILT = { x: 0, y: 0 };
   const MAX_YAW = 1.37;    // ±78.5° — достаточно для анаморфозы «Послов» Гольбейна
   const MAX_PITCH = 0.72;  // ±41°
+  const MIN_ZOOM = 1;      // дефолтный размер
+  const MAX_ZOOM = 3;      // максимальное приближение (3×)
 
   function updateEffect(effect, time, camera) {
     updateParticleFrame(effect.frame, time);
@@ -339,6 +344,23 @@ import {
     const target = active ? state.drag : ZERO_TILT;
     effect.tilt.x += (target.x - effect.tilt.x) * 0.14;
     effect.tilt.y += (target.y - effect.tilt.y) * 0.14;
+
+    // оптический зум камеры (1×–3×): сохраняет modelViewMatrix, глубину Z-буфера,
+    // нормали, блики, контактные тени и 3D-параллакс без клиппинга у ближней плоскости
+    const targetZoom = active ? state.zoom : MIN_ZOOM;
+    const currentZoom = typeof effect.zoom === 'number' ? effect.zoom : MIN_ZOOM;
+    const zoomLerp = pinchActive ? 0.35 : 0.14;
+    let nextZoom = currentZoom + (targetZoom - currentZoom) * zoomLerp;
+    if (Math.abs(targetZoom - nextZoom) < 0.0005) nextZoom = targetZoom;
+    effect.zoom = nextZoom;
+
+    if (camera && Math.abs(camera.zoom - nextZoom) > 0.0001) {
+      camera.zoom = nextZoom;
+      camera.updateProjectionMatrix();
+    }
+    if (effect.frame && typeof effect.particleBaseSize === 'number') {
+      effect.frame.material.size = effect.particleBaseSize * nextZoom;
+    }
 
     // живое покачивание в покое (сразу раскрывает 3D-объём); плавно затухает при ручном повороте
     const rotMag = Math.hypot(effect.tilt.x, effect.tilt.y);
@@ -395,15 +417,25 @@ import {
     effect.baseScale = overlay.fit;
     effect.appearStart = state.t;
     effect.tilt.set(0, 0);
+    effect.zoom = MIN_ZOOM;
     state.drag.x = 0;
     state.drag.y = 0;
+    state.zoom = MIN_ZOOM;
+    resetGestureState();
+    if (overlay.camera) {
+      overlay.camera.zoom = MIN_ZOOM;
+      overlay.camera.updateProjectionMatrix();
+    }
+    if (effect.frame && typeof effect.particleBaseSize === 'number') {
+      effect.frame.material.size = effect.particleBaseSize;
+    }
     resizeOverlay();
   }
 
   function onTargetLost(painting) {
     if (state.current !== painting) return;
     // полотно остаётся на экране: оно больше не привязано к мишени
-    setStatus('Картина на экране — поворачивайте её пальцем');
+    setStatus('Картина на экране — поворачивайте и приближайте пальцами');
   }
 
   /* =========================================================
@@ -453,6 +485,12 @@ import {
 
   function clearOverlay() {
     state.activeEffect = null;
+    state.zoom = MIN_ZOOM;
+    resetGestureState();
+    if (overlay.camera) {
+      overlay.camera.zoom = MIN_ZOOM;
+      overlay.camera.updateProjectionMatrix();
+    }
     if (!overlay.group) return;
     while (overlay.group.children.length) overlay.group.remove(overlay.group.children[0]);
   }
@@ -675,6 +713,12 @@ import {
     demo.effect = null;
     state.drag.x = 0;
     state.drag.y = 0;
+    state.zoom = MIN_ZOOM;
+    resetGestureState();
+    if (demo.camera) {
+      demo.camera.zoom = MIN_ZOOM;
+      demo.camera.updateProjectionMatrix();
+    }
 
     const painting = PAINTINGS[state.demoIndex];
     el.demoCaption.textContent = '«' + painting.title + '» · ' + painting.year;
@@ -702,10 +746,12 @@ import {
       group: demo.group,
       frame: particleFrame,
       frameMesh: frame,
+      particleBaseSize: particleFrame.material.size,
       plane: null,
       lenticular: null,
       appearStart: demo.clock.elapsedTime,
-      tilt: new THREE.Vector2(0, 0)
+      tilt: new THREE.Vector2(0, 0),
+      zoom: MIN_ZOOM
     };
 
     const build = painting.depth
@@ -728,6 +774,12 @@ import {
 
   function hideDemo() {
     state.demo = false;
+    state.zoom = MIN_ZOOM;
+    resetGestureState();
+    if (demo.camera) {
+      demo.camera.zoom = MIN_ZOOM;
+      demo.camera.updateProjectionMatrix();
+    }
     if (demo.renderer) demo.renderer.setAnimationLoop(null);
     hide(el.demoStage);
     hideSheet();
@@ -742,22 +794,103 @@ import {
     }
   }
 
-  // Поворот полотна и параллакс — перетаскиванием пальца/курсора по экрану.
+  // Поворот полотна, параллакс и приближение двумя пальцами (1×–3×).
   // Работает и в AR, и в демо; кнопки и карточка экспоната не перехватываются.
+  const INTERACTIVE_UI_SELECTOR = 'button, a, .ar-sheet, .ar-top, .demo-stage__controls';
+  const activePointers = new Map();
   let dragId = null;
   let dragLast = null;
   let dragMoved = 0;
   let lastTapTime = 0;
+  let lastTapPos = null;
+  let pinchActive = false;
+  let pinchIds = null;
+  let pinchLastDist = 0;
+  let hadMultiTouch = false;
+
+  function resetGestureState() {
+    activePointers.clear();
+    dragId = null;
+    dragLast = null;
+    dragMoved = 0;
+    pinchActive = false;
+    pinchIds = null;
+    pinchLastDist = 0;
+    hadMultiTouch = false;
+  }
+
+  function getPinchDistance() {
+    if (!pinchIds) return 0;
+    const a = activePointers.get(pinchIds[0]);
+    const b = activePointers.get(pinchIds[1]);
+    if (!a || !b) return 0;
+    return Math.hypot(b.x - a.x, b.y - a.y);
+  }
+
+  function beginPinch() {
+    const ids = Array.from(activePointers.keys());
+    if (ids.length < 2) return;
+    pinchIds = [ids[0], ids[1]];
+    const dist = getPinchDistance();
+    pinchLastDist = dist > 10 ? dist : 0;
+    pinchActive = true;
+    hadMultiTouch = true;
+    dragId = null;
+    dragLast = null;
+    lastTapTime = 0;
+    lastTapPos = null;
+  }
+
+  function isSceneGestureTarget(target) {
+    if (!state.current && !state.demo) return false;
+    const node = target && target.nodeType === 1 ? target : (target && target.parentElement);
+    if (node && node.closest && node.closest(INTERACTIVE_UI_SELECTOR)) return false;
+    return true;
+  }
 
   window.addEventListener('pointerdown', (e) => {
-    if (!state.current && !state.demo) return;
-    if (e.target.closest('button, a, .ar-sheet, .ar-top, .demo-stage__controls')) return;
-    dragId = e.pointerId;
-    dragLast = { x: e.clientX, y: e.clientY };
-    dragMoved = 0;
+    if (!isSceneGestureTarget(e.target)) return;
+    if (sheetDrag.id !== null) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointers.size === 1) {
+      hadMultiTouch = false;
+      pinchActive = false;
+      pinchIds = null;
+      pinchLastDist = 0;
+      dragId = e.pointerId;
+      dragLast = { x: e.clientX, y: e.clientY };
+      dragMoved = 0;
+    } else if (activePointers.size === 2) {
+      beginPinch();
+    }
   });
 
   window.addEventListener('pointermove', (e) => {
+    if (!activePointers.has(e.pointerId)) return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pinchActive && activePointers.size >= 2) {
+      if (!pinchIds || !activePointers.has(pinchIds[0]) || !activePointers.has(pinchIds[1])) {
+        beginPinch();
+        return;
+      }
+      const dist = getPinchDistance();
+      if (dist > 10) {
+        if (pinchLastDist > 10) {
+          state.zoom = THREE.MathUtils.clamp(
+            state.zoom * (dist / pinchLastDist),
+            MIN_ZOOM,
+            MAX_ZOOM
+          );
+        }
+        pinchLastDist = dist;
+      }
+      return;
+    }
+
     if (dragId !== e.pointerId || !dragLast) return;
     const rawDx = e.clientX - dragLast.x;
     const rawDy = e.clientY - dragLast.y;
@@ -770,22 +903,73 @@ import {
   });
 
   function endDrag(e) {
-    if (dragId !== e.pointerId) return;
-    if (dragMoved < 8) {
-      const now = performance.now();
-      if (now - lastTapTime < 320) {
-        state.drag.x = 0;
-        state.drag.y = 0;
-        lastTapTime = 0;
+    if (!activePointers.has(e.pointerId)) return;
+    activePointers.delete(e.pointerId);
+
+    if (activePointers.size >= 2) {
+      if (pinchIds && (pinchIds[0] === e.pointerId || pinchIds[1] === e.pointerId)) {
+        beginPinch();
+      }
+      return;
+    }
+
+    if (activePointers.size === 1) {
+      pinchActive = false;
+      pinchIds = null;
+      pinchLastDist = 0;
+      const [remId, remPos] = activePointers.entries().next().value;
+      dragId = remId;
+      dragLast = { x: remPos.x, y: remPos.y };
+      dragMoved = 999; // завершение жеста двумя пальцами не считается тапом
+      return;
+    }
+
+    // Все пальцы подняты
+    if (e.type === 'pointerup' && !hadMultiTouch && dragId === e.pointerId) {
+      if (dragMoved < 8) {
+        const now = performance.now();
+        const closeToPrev = !lastTapPos ||
+          Math.hypot(e.clientX - lastTapPos.x, e.clientY - lastTapPos.y) < 80;
+        if (now - lastTapTime < 320 && closeToPrev) {
+          state.drag.x = 0;
+          state.drag.y = 0;
+          state.zoom = MIN_ZOOM;
+          lastTapTime = 0;
+          lastTapPos = null;
+        } else {
+          lastTapTime = now;
+          lastTapPos = { x: e.clientX, y: e.clientY };
+        }
       } else {
-        lastTapTime = now;
+        lastTapTime = 0;
+        lastTapPos = null;
       }
     }
-    dragId = null;
-    dragLast = null;
+
+    resetGestureState();
   }
   window.addEventListener('pointerup', endDrag);
   window.addEventListener('pointercancel', endDrag);
+  window.addEventListener('blur', resetGestureState);
+
+  // Блокируем нативный зум страницы в мобильных браузерах (особенно iOS Safari)
+  // во время щипка двумя пальцами поверх AR-сцены, не мешая прокрутке шторки.
+  function preventNativePinch(e) {
+    if (!isSceneGestureTarget(e.target)) return;
+    if (e.touches && e.touches.length < 2) return;
+    e.preventDefault();
+  }
+  window.addEventListener('touchmove', preventNativePinch, { passive: false });
+  window.addEventListener('gesturestart', preventNativePinch, { passive: false });
+  window.addEventListener('gesturechange', preventNativePinch, { passive: false });
+
+  // Поддержка щипка на тачпаде / колёсика мыши на десктопе (вне панелей и шторки)
+  window.addEventListener('wheel', (e) => {
+    if (!isSceneGestureTarget(e.target)) return;
+    e.preventDefault();
+    const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002));
+    state.zoom = THREE.MathUtils.clamp(state.zoom * factor, MIN_ZOOM, MAX_ZOOM);
+  }, { passive: false });
 
   /* =========================================================
      Свайп-шторка карточки экспоната (только GPU transform + opacity)
@@ -822,6 +1006,7 @@ import {
 
   function startSheetDrag(e, fromBody) {
     if (el.sheet.hidden) return;
+    if (activePointers.size > 0) return;
     if (fromBody) {
       if (!state.sheetOpen) return;
       if (e.target.closest('button, a')) return;
@@ -983,7 +1168,7 @@ import {
   });
 
   el.helpBtn.addEventListener('click', () => {
-    toast('Наведите камеру на картину: она проявится на экране. Потяните нижнюю стрелку вверх для описания и аудиогида', 5200);
+    toast('Поворачивайте картину пальцем, приближайте двумя пальцами, двойное касание сбрасывает вид. Нижняя стрелка открывает описание', 5600);
   });
 
   function handleViewportChange() {
