@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0d0c0a">
   <title>AR-режим — Ожившие картины</title>
-  <link rel="stylesheet" href="css/main.css?v=20261204a">
-  <link rel="stylesheet" href="css/ar.css?v=20261204a">
+  <link rel="stylesheet" href="css/main.css?v=20261204b">
+  <link rel="stylesheet" href="css/ar.css?v=20261204b">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 </head>
 <body class="ar-page">
@@ -16,7 +16,7 @@
 
     <!-- верхняя панель -->
     <header class="ar-top">
-      <a class="ar-back" href="index.html?v=20261204a" aria-label="Вернуться на главную">
+      <a class="ar-back" href="index.html?v=20261204b" aria-label="Вернуться на главную">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span>Галерея</span>
       </a>
@@ -40,9 +40,11 @@
       <button class="ar-sheet__handle" id="sheetHandle" type="button"
               aria-label="Развернуть информацию о картине" aria-controls="sheetBody" aria-expanded="false">
         <span class="ar-sheet__bar" aria-hidden="true">
-          <svg class="ar-sheet__arrow" viewBox="0 0 120 18" preserveAspectRatio="none" focusable="false">
-            <path d="M6 14 L60 4 L114 14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <span class="ar-sheet__wing ar-sheet__wing--left"></span>
+          <svg class="ar-sheet__arrow" viewBox="0 0 72 18" focusable="false">
+            <path d="M6 13.5 C24 4.5, 48 4.5, 66 13.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
           </svg>
+          <span class="ar-sheet__wing ar-sheet__wing--right"></span>
         </span>
       </button>
       <div class="ar-sheet__body" id="sheetBody">
@@ -52,7 +54,6 @@
               <h2 class="ar-sheet__title" id="sheetTitle"></h2>
               <p class="ar-sheet__meta" id="sheetMeta"></p>
             </div>
-            <button class="ar-icon-btn" id="sheetClose" type="button" aria-label="Свернуть карточку">×</button>
           </div>
           <dl class="ar-sheet__facts">
             <div><dt>Техника</dt><dd id="sheetTechnique"></dd></div>
@@ -64,7 +65,6 @@
           <p class="ar-sheet__text" id="sheetText"></p>
           <div class="ar-sheet__actions">
             <button class="btn btn--gold" id="guideBtn" type="button">▶ Аудиогид</button>
-            <button class="btn btn--ghost" id="shotBtn" type="button">Снимок</button>
           </div>
         </div>
       </div>
@@ -153,8 +153,8 @@
       }
     }
   </script>
-  <script src="js/data.js?v=20261204a"></script>
-  <script src="js/effects.js?v=20261204a"></script>
-  <script type="module" src="js/ar.js?v=20261204a"></script>
+  <script src="js/data.js?v=20261204b"></script>
+  <script src="js/effects.js?v=20261204b"></script>
+  <script type="module" src="js/ar.js?v=20261204b"></script>
 </body>
 </html>

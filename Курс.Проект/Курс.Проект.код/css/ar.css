@@ -2,6 +2,12 @@
    «Ожившие картины» — экран AR-режима
    ============================================================ */
 
+@property --sheet-p {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
 .ar-page {
   margin: 0;
   height: 100%;
@@ -96,18 +102,6 @@ html, body.ar-page { height: 100%; }
 .demo-stage__controls .ar-chip--exit,
 .ar-chip--inline { position: static; }
 
-.ar-icon-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, .16);
-  background: rgba(0, 0, 0, .35);
-  color: var(--cream);
-  font-size: 20px;
-  line-height: 1;
-  cursor: pointer;
-}
-
 /* ---------- прицел ---------- */
 .ar-reticle {
   position: absolute;
@@ -154,6 +148,9 @@ html, body.ar-page { height: 100%; }
 /* ---------- карточка экспоната (выдвижная шторка) ---------- */
 .ar-sheet {
   --sheet-handle-h: 54px;
+  --sheet-p: 0;
+  --sheet-alpha: calc(.5 + .5 * var(--sheet-p));
+  --sheet-top-alpha: min(1, calc(.5 + .95 * var(--sheet-p)));
   position: absolute;
   left: 50%;
   bottom: 0;
@@ -163,19 +160,27 @@ html, body.ar-page { height: 100%; }
   display: flex;
   flex-direction: column;
   border-radius: 22px 22px 0 0;
-  background: rgba(20, 17, 13, .92);
-  border: 1px solid rgba(200, 162, 74, .35);
+  background: linear-gradient(
+    180deg,
+    rgb(20 17 13 / var(--sheet-top-alpha)) 0%,
+    rgb(20 17 13 / var(--sheet-top-alpha)) 34%,
+    rgb(20 17 13 / var(--sheet-alpha)) 100%
+  );
+  border: 1px solid rgb(200 162 74 / calc(.26 + .2 * var(--sheet-p)));
   border-bottom: 0;
-  box-shadow: 0 -14px 48px rgba(0, 0, 0, .6);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 -14px 48px rgb(0 0 0 / calc(.36 + .28 * var(--sheet-p)));
+  backdrop-filter: blur(calc(16px - 10px * var(--sheet-p)));
+  -webkit-backdrop-filter: blur(calc(16px - 10px * var(--sheet-p)));
   transform: translate3d(-50%, var(--sheet-y, calc(100% - var(--sheet-handle-h))), 0);
-  transition: transform .34s cubic-bezier(.22, 1, .36, 1);
+  transition:
+    transform .38s cubic-bezier(.22, 1, .36, 1),
+    --sheet-p .38s cubic-bezier(.22, 1, .36, 1);
   will-change: transform;
   overflow: hidden;
 }
 
 .ar-sheet.is-open {
+  --sheet-p: 1;
   transform: translate3d(-50%, var(--sheet-y, 0px), 0);
 }
 
@@ -203,38 +208,67 @@ html, body.ar-page { height: 100%; }
 
 .ar-sheet__bar {
   width: 100%;
-  height: 34px;
+  height: 36px;
+  padding: 0 18px;
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 14px;
   border-radius: 999px;
-  background: linear-gradient(180deg, rgba(200, 162, 74, .16), rgba(200, 162, 74, .08));
-  border: 1px solid rgba(200, 162, 74, .42);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
-  transition: background .2s ease, border-color .2s ease, box-shadow .2s ease;
+  background: linear-gradient(
+    180deg,
+    rgba(226, 192, 122, .16) 0%,
+    rgba(200, 162, 74, .06) 100%
+  );
+  border: 1px solid rgba(226, 192, 122, .34);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 245, 220, .14),
+    0 4px 16px rgba(0, 0, 0, .24);
+  transition: background .25s ease, border-color .25s ease, box-shadow .25s ease;
 }
 
 .ar-sheet__handle:hover .ar-sheet__bar,
 .ar-sheet__handle:focus-visible .ar-sheet__bar {
-  background: linear-gradient(180deg, rgba(200, 162, 74, .24), rgba(200, 162, 74, .12));
-  border-color: rgba(226, 192, 122, .68);
+  background: linear-gradient(
+    180deg,
+    rgba(226, 192, 122, .22) 0%,
+    rgba(200, 162, 74, .1) 100%
+  );
+  border-color: rgba(226, 192, 122, .58);
 }
 
 .ar-sheet.is-speaking .ar-sheet__bar {
   border-color: rgba(226, 192, 122, .85);
-  box-shadow: 0 0 18px rgba(200, 162, 74, .32), inset 0 1px 0 rgba(255, 255, 255, .14);
+  box-shadow:
+    0 0 18px rgba(200, 162, 74, .34),
+    inset 0 1px 0 rgba(255, 245, 220, .2);
+}
+
+.ar-sheet__wing {
+  flex: 1 1 0;
+  height: 1px;
+  border-radius: 999px;
+  opacity: .55;
+}
+
+.ar-sheet__wing--left {
+  background: linear-gradient(90deg, transparent 0%, rgba(226, 192, 122, .65) 100%);
+}
+
+.ar-sheet__wing--right {
+  background: linear-gradient(270deg, transparent 0%, rgba(226, 192, 122, .65) 100%);
 }
 
 .ar-sheet__arrow {
-  width: min(64%, 220px);
-  height: 14px;
+  flex: none;
+  width: 68px;
+  height: 16px;
   display: block;
   color: var(--gold-soft);
-  transition: transform .3s cubic-bezier(.22, 1, .36, 1);
-}
-
-.ar-sheet.is-open .ar-sheet__arrow {
-  transform: rotate(180deg);
+  filter: drop-shadow(0 0 6px rgba(226, 192, 122, .35));
+  transform: scaleY(calc(1 - 2 * var(--sheet-p)));
+  transform-origin: center;
+  will-change: transform;
 }
 
 .ar-sheet__body {
@@ -244,6 +278,7 @@ html, body.ar-page { height: 100%; }
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
   touch-action: pan-y;
+  opacity: calc(.5 + .5 * var(--sheet-p));
   padding: 6px max(22px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(22px, env(safe-area-inset-left, 0px));
 }
 
@@ -287,11 +322,20 @@ html, body.ar-page { height: 100%; }
   line-height: 1.4;
 }
 
-.ar-sheet__text { margin: 12px 0 16px; color: var(--cream-dim); font-size: 14.5px; line-height: 1.55; }
+.ar-sheet__text { margin: 12px 0 18px; color: var(--cream-dim); font-size: 14.5px; line-height: 1.55; }
 
-.ar-sheet__actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.ar-sheet__actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
 
-.ar-sheet__actions .btn { padding: 11px 18px; font-size: 13.5px; }
+.ar-sheet__actions .btn {
+  min-width: 210px;
+  max-width: 280px;
+  padding: 12px 28px;
+  font-size: 14px;
+}
 
 /* ---------- экраны ---------- */
 .ar-screen {
@@ -478,8 +522,8 @@ html, body.ar-page { height: 100%; }
   }
 
   .ar-sheet__arrow {
-    width: min(68vw, 260px);
-    height: 15px;
+    width: 68px;
+    height: 16px;
   }
 
   .ar-sheet__body {
@@ -487,7 +531,8 @@ html, body.ar-page { height: 100%; }
   }
 
   .ar-sheet__actions .btn {
-    flex: 1 1 130px;
+    flex: 0 1 auto;
+    min-width: 210px;
   }
 }
 
@@ -577,12 +622,14 @@ html, body.ar-page { height: 100%; }
   }
 
   .ar-sheet__bar {
-    height: 28px;
+    height: 30px;
+    padding: 0 14px;
+    gap: 10px;
   }
 
   .ar-sheet__arrow {
-    width: min(44vw, 240px);
-    height: 12px;
+    width: 56px;
+    height: 13px;
   }
 
   .ar-sheet__body {
@@ -600,7 +647,7 @@ html, body.ar-page { height: 100%; }
   .ar-sheet__facts div { grid-template-columns: 70px minmax(0, 1fr); }
   .ar-sheet__facts dd { font-size: 12.5px; }
   .ar-sheet__text { margin: 0 0 12px; font-size: 13.5px; line-height: 1.48; }
-  .ar-sheet__actions .btn { padding: 9px 16px; font-size: 13px; }
+  .ar-sheet__actions .btn { min-width: 180px; padding: 9px 22px; font-size: 13px; }
 
   .demo-stage {
     padding: 46px max(16px, env(safe-area-inset-right, 0px)) 52px max(16px, env(safe-area-inset-left, 0px));

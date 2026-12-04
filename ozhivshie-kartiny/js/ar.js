@@ -50,9 +50,7 @@ import {
     sheetSize: document.getElementById('sheetSize'),
     sheetMuseum: document.getElementById('sheetMuseum'),
     sheetText: document.getElementById('sheetText'),
-    sheetClose: document.getElementById('sheetClose'),
     guideBtn: document.getElementById('guideBtn'),
-    shotBtn: document.getElementById('shotBtn'),
     startScreen: document.getElementById('startScreen'),
     startBtn: document.getElementById('startBtn'),
     demoStartBtn: document.getElementById('demoStartBtn'),
@@ -82,7 +80,6 @@ import {
     sheetOpen: false,
     sheetPaintingId: null,
     sheetTimer: 0,
-    captureRequested: false,
     speech: null,
     toastTimer: 0,
     t: 0,
@@ -121,6 +118,7 @@ import {
     state.sheetOpen = Boolean(open);
     el.sheet.classList.toggle('is-open', state.sheetOpen);
     el.sheet.style.removeProperty('--sheet-y');
+    el.sheet.style.removeProperty('--sheet-p');
     el.sheet.setAttribute('aria-expanded', String(state.sheetOpen));
     if (el.sheetHandle) {
       el.sheetHandle.setAttribute('aria-expanded', String(state.sheetOpen));
@@ -434,61 +432,6 @@ import {
     while (overlay.group.children.length) overlay.group.remove(overlay.group.children[0]);
   }
 
-  function composeShot(rendererCanvas, video, overlayCanvas) {
-    const width = rendererCanvas.width;
-    const height = rendererCanvas.height;
-    const out = document.createElement('canvas');
-    out.width = width;
-    out.height = height;
-    const ctx = out.getContext('2d');
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, width, height);
-
-    // фон: кадр камеры с заполнением по принципу cover
-    if (video && video.videoWidth) {
-      const scale = Math.max(width / video.videoWidth, height / video.videoHeight);
-      const w = video.videoWidth * scale;
-      const h = video.videoHeight * scale;
-      ctx.drawImage(video, (width - w) / 2, (height - h) / 2, w, h);
-    }
-
-    ctx.drawImage(rendererCanvas, 0, 0, width, height);
-    if (overlayCanvas) ctx.drawImage(overlayCanvas, 0, 0, width, height);
-
-    // подпись
-    const barHeight = Math.round(height * 0.09);
-    const gradient = ctx.createLinearGradient(0, height - barHeight * 2, 0, height);
-    gradient.addColorStop(0, 'rgba(0,0,0,0)');
-    gradient.addColorStop(1, 'rgba(0,0,0,.72)');
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, height - barHeight * 2, width, barHeight * 2);
-    ctx.fillStyle = '#f2ead9';
-    ctx.font = Math.round(height * 0.026) + 'px Georgia, serif';
-    ctx.textAlign = 'center';
-    const painting = state.current || PAINTINGS[state.demoIndex];
-    if (painting) {
-      ctx.fillText('«' + painting.title + '», ' + painting.author + ', ' + painting.year,
-        width / 2, height - barHeight * 0.55);
-    }
-    return out;
-  }
-
-  function saveShot() {
-    const painting = state.current || (state.demo ? PAINTINGS[state.demoIndex] : null);
-    if (!painting) {
-      toast('Сначала наведите камеру на картину');
-      return;
-    }
-    const canvas = state.demo
-      ? composeShot(demo.renderer.domElement, null)
-      : composeShot(state.mindar.renderer.domElement, state.mindar.video, overlay.canvas);
-    const link = document.createElement('a');
-    link.download = 'ozhivshie-kartiny-' + painting.id + '.png';
-    link.href = canvas.toDataURL('image/png');
-    link.click();
-    toast('Снимок сохранён');
-  }
-
   function startRenderLoop() {
     const clock = new THREE.Clock();
     const renderer = state.mindar.renderer;
@@ -503,20 +446,6 @@ import {
       }
       renderer.render(scene, camera);
       if (overlay.renderer) overlay.renderer.render(overlay.scene, overlay.camera);
-      if (state.captureRequested) {
-        state.captureRequested = false;
-        try {
-          const shot = composeShot(renderer.domElement, state.mindar.video, overlay.canvas);
-          const link = document.createElement('a');
-          const painting = state.current || PAINTINGS[0];
-          link.download = 'ozhivshie-kartiny-' + painting.id + '.png';
-          link.href = shot.toDataURL('image/png');
-          link.click();
-          toast('Снимок сохранён');
-        } catch (e) {
-          toast('Не удалось сделать снимок');
-        }
-      }
     });
   }
 
@@ -921,8 +850,12 @@ import {
       0,
       sheetDrag.maxY
     );
+    const progress = sheetDrag.maxY > 0
+      ? THREE.MathUtils.clamp(1 - nextY / sheetDrag.maxY, 0, 1)
+      : (state.sheetOpen ? 1 : 0);
     sheetDrag.currentY = nextY;
     el.sheet.style.setProperty('--sheet-y', Math.round(nextY) + 'px');
+    el.sheet.style.setProperty('--sheet-p', progress.toFixed(4));
   }
 
   function endSheetDrag(e) {
@@ -990,16 +923,9 @@ import {
   el.demoNext.addEventListener('click', () => showDemo(state.demoIndex + 1));
   el.demoExit.addEventListener('click', hideDemo);
 
-  el.sheetClose.addEventListener('click', collapseSheet);
-
   el.guideBtn.addEventListener('click', () => {
     const painting = state.current || PAINTINGS[state.demoIndex];
     if (painting) toggleSpeech(painting);
-  });
-
-  el.shotBtn.addEventListener('click', () => {
-    if (state.demo) saveShot();
-    else state.captureRequested = true;
   });
 
   el.helpBtn.addEventListener('click', () => {
