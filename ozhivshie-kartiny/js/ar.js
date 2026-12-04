@@ -43,6 +43,7 @@ import {
     selectedTitle: document.getElementById('selectedTitle'),
     sheet: document.getElementById('sheet'),
     sheetHandle: document.getElementById('sheetHandle'),
+    sheetArrow: document.getElementById('sheetArrow'),
     sheetBody: document.getElementById('sheetBody'),
     sheetTitle: document.getElementById('sheetTitle'),
     sheetMeta: document.getElementById('sheetMeta'),
@@ -77,7 +78,9 @@ import {
     demo: false,
     demoIndex: 0,
     current: null,
+    activeEffect: null,
     sheetOpen: false,
+    sheetMaxY: 0,
     sheetPaintingId: null,
     sheetTimer: 0,
     speech: null,
@@ -109,16 +112,37 @@ import {
   }
 
   function syncSheetMetrics() {
-    if (!el.sheet || !el.sheetHandle || el.sheet.hidden) return;
+    if (!el.sheet || !el.sheetHandle || el.sheet.hidden) return 0;
     const handleH = Math.ceil(el.sheetHandle.offsetHeight || 52);
-    el.sheet.style.setProperty('--sheet-handle-h', handleH + 'px');
+    const maxY = Math.max(0, el.sheet.offsetHeight - handleH);
+    state.sheetMaxY = maxY;
+    return maxY;
   }
 
-  function setSheetOpen(open) {
+  function applySheetFrame(y, maxY) {
+    const clampedY = maxY > 0 ? THREE.MathUtils.clamp(y, 0, maxY) : 0;
+    const p = maxY > 0 ? THREE.MathUtils.clamp(1 - clampedY / maxY, 0, 1) : (state.sheetOpen ? 1 : 0);
+    el.sheet.style.transform = 'translate3d(0,' + clampedY.toFixed(1) + 'px,0)';
+    if (el.sheetBody) el.sheetBody.style.opacity = (0.5 + 0.5 * p).toFixed(3);
+    if (el.sheetArrow) el.sheetArrow.style.transform = 'scaleY(' + (1 - 2 * p).toFixed(3) + ')';
+  }
+
+  function readCurrentSheetY(fallbackY) {
+    const tf = getComputedStyle(el.sheet).transform;
+    if (!tf || tf === 'none') return fallbackY;
+    if (window.DOMMatrixReadOnly) {
+      try { return new DOMMatrixReadOnly(tf).m42; } catch (e) { /* fallback */ }
+    }
+    const m = tf.match(/matrix\([^,]+,[^,]+,[^,]+,[^,]+,[^,]+,\s*([^)]+)\)/);
+    return m ? parseFloat(m[1]) : fallbackY;
+  }
+
+  function setSheetOpen(open, instant) {
     state.sheetOpen = Boolean(open);
+    const maxY = syncSheetMetrics();
+    const targetY = state.sheetOpen ? 0 : maxY;
+    if (instant) el.sheet.classList.add('is-dragging');
     el.sheet.classList.toggle('is-open', state.sheetOpen);
-    el.sheet.style.removeProperty('--sheet-y');
-    el.sheet.style.removeProperty('--sheet-p');
     el.sheet.setAttribute('aria-expanded', String(state.sheetOpen));
     if (el.sheetHandle) {
       el.sheetHandle.setAttribute('aria-expanded', String(state.sheetOpen));
@@ -126,6 +150,11 @@ import {
         'aria-label',
         state.sheetOpen ? 'Свернуть информацию о картине' : 'Развернуть информацию о картине'
       );
+    }
+    applySheetFrame(targetY, maxY);
+    if (instant) {
+      void el.sheet.offsetHeight;
+      el.sheet.classList.remove('is-dragging');
     }
     if (state.demo) requestAnimationFrame(resizeDemoCanvas);
   }
@@ -144,17 +173,12 @@ import {
     if (!state.speech) el.guideBtn.textContent = '▶ Аудиогид';
     if (el.sheetBody) el.sheetBody.scrollTop = 0;
     show(el.sheet);
-    syncSheetMetrics();
-    setSheetOpen(!isMobileViewport());
+    setSheetOpen(!isMobileViewport(), true);
     if (state.demo) requestAnimationFrame(resizeDemoCanvas);
   }
 
-  function collapseSheet() {
-    setSheetOpen(false);
-  }
-
   function hideSheet() {
-    setSheetOpen(false);
+    setSheetOpen(false, true);
     hide(el.sheet);
     state.sheetPaintingId = null;
     stopSpeech();
@@ -367,6 +391,7 @@ import {
     ensureOverlay();
     while (overlay.group.children.length) overlay.group.remove(overlay.group.children[0]);
     overlay.group.add(effect.group);
+    state.activeEffect = effect;
     effect.baseScale = overlay.fit;
     effect.appearStart = state.t;
     effect.tilt.set(0, 0);
@@ -397,8 +422,7 @@ import {
     overlay.renderer = new THREE.WebGLRenderer({
       canvas: overlay.canvas,
       alpha: true,
-      antialias: true,
-      preserveDrawingBuffer: true
+      antialias: true
     });
     overlay.renderer.setClearColor(0x000000, 0);
     overlay.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -428,6 +452,7 @@ import {
   }
 
   function clearOverlay() {
+    state.activeEffect = null;
     if (!overlay.group) return;
     while (overlay.group.children.length) overlay.group.remove(overlay.group.children[0]);
   }
@@ -441,11 +466,13 @@ import {
       clock.getDelta();
       const t = clock.elapsedTime;
       state.t = t;
-      for (let i = 0; i < state.effects.length; i++) {
-        updateEffect(state.effects[i], t, overlay.camera);
+      if (state.activeEffect) {
+        updateEffect(state.activeEffect, t, overlay.camera);
       }
       renderer.render(scene, camera);
-      if (overlay.renderer) overlay.renderer.render(overlay.scene, overlay.camera);
+      if (overlay.renderer && state.activeEffect) {
+        overlay.renderer.render(overlay.scene, overlay.camera);
+      }
     });
   }
 
@@ -531,8 +558,7 @@ import {
     demo.renderer = new THREE.WebGLRenderer({
       canvas: el.demoGl,
       alpha: true,
-      antialias: true,
-      preserveDrawingBuffer: true
+      antialias: true
     });
     demo.renderer.setClearColor(0x000000, 0);
     demo.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -762,7 +788,7 @@ import {
   window.addEventListener('pointercancel', endDrag);
 
   /* =========================================================
-     Свайп-шторка карточки экспоната
+     Свайп-шторка карточки экспоната (только GPU transform + opacity)
      ========================================================= */
 
   const sheetDrag = {
@@ -778,12 +804,20 @@ import {
     maxY: 0,
     currentY: 0,
     moved: 0,
+    rafId: 0,
     suppressClick: false
   };
 
-  function getSheetMaxY() {
-    if (!el.sheet || !el.sheetHandle) return 0;
-    return Math.max(0, el.sheet.offsetHeight - el.sheetHandle.offsetHeight);
+  function flushSheetDragFrame() {
+    sheetDrag.rafId = 0;
+    if (!sheetDrag.engaged) return;
+    applySheetFrame(sheetDrag.currentY, sheetDrag.maxY);
+  }
+
+  function scheduleSheetDragFrame() {
+    if (!sheetDrag.rafId) {
+      sheetDrag.rafId = requestAnimationFrame(flushSheetDragFrame);
+    }
   }
 
   function startSheetDrag(e, fromBody) {
@@ -793,9 +827,14 @@ import {
       if (e.target.closest('button, a')) return;
       if (el.sheetBody && el.sheetBody.scrollTop > 0) return;
     }
-    syncSheetMetrics();
-    const maxY = getSheetMaxY();
+    const maxY = syncSheetMetrics();
     if (maxY <= 0) return;
+
+    const currentY = THREE.MathUtils.clamp(
+      readCurrentSheetY(state.sheetOpen ? 0 : maxY),
+      0,
+      maxY
+    );
 
     sheetDrag.id = e.pointerId;
     sheetDrag.fromBody = fromBody;
@@ -806,12 +845,16 @@ import {
     sheetDrag.lastTime = performance.now();
     sheetDrag.velocity = 0;
     sheetDrag.maxY = maxY;
-    sheetDrag.baseY = state.sheetOpen ? 0 : maxY;
-    sheetDrag.currentY = sheetDrag.baseY;
+    sheetDrag.baseY = currentY;
+    sheetDrag.currentY = currentY;
     sheetDrag.moved = 0;
 
-    if (!fromBody && el.sheetHandle.setPointerCapture) {
-      try { el.sheetHandle.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    if (!fromBody) {
+      el.sheet.classList.add('is-dragging');
+      applySheetFrame(currentY, maxY);
+      if (el.sheetHandle.setPointerCapture) {
+        try { el.sheetHandle.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      }
     }
   }
 
@@ -822,10 +865,14 @@ import {
     sheetDrag.moved = Math.max(sheetDrag.moved, Math.hypot(dx, dy));
 
     if (!sheetDrag.engaged) {
-      if (dy > 8 && Math.abs(dy) > Math.abs(dx)) {
+      if (dy > 6 && Math.abs(dy) > Math.abs(dx)) {
         sheetDrag.engaged = true;
         sheetDrag.startY = e.clientY;
-      } else if (dy < -8 || Math.abs(dx) > 12) {
+        sheetDrag.lastY = e.clientY;
+        sheetDrag.lastTime = performance.now();
+        el.sheet.classList.add('is-dragging');
+        applySheetFrame(sheetDrag.baseY, sheetDrag.maxY);
+      } else if (dy < -6 || Math.abs(dx) > 12) {
         sheetDrag.id = null;
         return;
       } else {
@@ -833,29 +880,20 @@ import {
       }
     }
 
-    if (sheetDrag.moved > 4) {
-      el.sheet.classList.add('is-dragging');
-    }
-
     const now = performance.now();
     const dt = now - sheetDrag.lastTime;
-    if (dt > 0) {
+    if (dt >= 4) {
       sheetDrag.velocity = (e.clientY - sheetDrag.lastY) / dt;
       sheetDrag.lastY = e.clientY;
       sheetDrag.lastTime = now;
     }
 
-    const nextY = THREE.MathUtils.clamp(
+    sheetDrag.currentY = THREE.MathUtils.clamp(
       sheetDrag.baseY + (e.clientY - sheetDrag.startY),
       0,
       sheetDrag.maxY
     );
-    const progress = sheetDrag.maxY > 0
-      ? THREE.MathUtils.clamp(1 - nextY / sheetDrag.maxY, 0, 1)
-      : (state.sheetOpen ? 1 : 0);
-    sheetDrag.currentY = nextY;
-    el.sheet.style.setProperty('--sheet-y', Math.round(nextY) + 'px');
-    el.sheet.style.setProperty('--sheet-p', progress.toFixed(4));
+    scheduleSheetDragFrame();
   }
 
   function endSheetDrag(e) {
@@ -866,6 +904,15 @@ import {
     const velocity = sheetDrag.velocity;
     const currentY = sheetDrag.currentY;
     const maxY = sheetDrag.maxY;
+
+    if (sheetDrag.rafId) {
+      cancelAnimationFrame(sheetDrag.rafId);
+      sheetDrag.rafId = 0;
+    }
+    if (wasEngaged) {
+      applySheetFrame(currentY, maxY);
+      void el.sheet.offsetHeight;
+    }
 
     sheetDrag.id = null;
     sheetDrag.engaged = false;
@@ -884,14 +931,14 @@ import {
     }
 
     let open = state.sheetOpen;
-    if (velocity < -0.32) {
+    if (velocity < -0.28) {
       open = true;
-    } else if (velocity > 0.32) {
+    } else if (velocity > 0.28) {
       open = false;
     } else if (state.sheetOpen) {
-      open = currentY < Math.min(maxY * 0.25, 84);
+      open = currentY < Math.min(maxY * 0.28, 90);
     } else {
-      open = (maxY - currentY) > Math.min(maxY * 0.2, 56);
+      open = (maxY - currentY) > Math.min(maxY * 0.22, 64);
     }
     setSheetOpen(open);
   }
@@ -906,7 +953,14 @@ import {
   if (el.sheetBody) {
     el.sheetBody.addEventListener('pointerdown', (e) => startSheetDrag(e, true));
   }
-  window.addEventListener('pointermove', moveSheetDrag);
+  if (el.sheet) {
+    el.sheet.addEventListener('touchmove', (e) => {
+      if (sheetDrag.id !== null && sheetDrag.engaged) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+  }
+  window.addEventListener('pointermove', moveSheetDrag, { passive: true });
   window.addEventListener('pointerup', endSheetDrag);
   window.addEventListener('pointercancel', endSheetDrag);
 
@@ -933,7 +987,7 @@ import {
   });
 
   function handleViewportChange() {
-    syncSheetMetrics();
+    if (!el.sheet.hidden) setSheetOpen(state.sheetOpen, true);
     if (state.demo) resizeDemoCanvas();
     if (state.started) resizeOverlay();
   }

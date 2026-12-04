@@ -2,12 +2,6 @@
    «Ожившие картины» — экран AR-режима
    ============================================================ */
 
-@property --sheet-p {
-  syntax: '<number>';
-  inherits: true;
-  initial-value: 0;
-}
-
 .ar-page {
   margin: 0;
   height: 100%;
@@ -147,45 +141,27 @@ html, body.ar-page { height: 100%; }
 
 /* ---------- карточка экспоната (выдвижная шторка) ---------- */
 .ar-sheet {
-  --sheet-handle-h: 54px;
-  --sheet-p: 0;
-  --sheet-alpha: calc(.5 + .5 * var(--sheet-p));
-  --sheet-top-alpha: min(1, calc(.5 + .95 * var(--sheet-p)));
   position: absolute;
-  left: 50%;
+  left: 0;
+  right: 0;
   bottom: 0;
+  margin: 0 auto;
   width: min(94vw, 560px);
   max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 64px);
   z-index: 22;
   display: flex;
   flex-direction: column;
-  border-radius: 22px 22px 0 0;
-  background: linear-gradient(
-    180deg,
-    rgb(20 17 13 / var(--sheet-top-alpha)) 0%,
-    rgb(20 17 13 / var(--sheet-top-alpha)) 34%,
-    rgb(20 17 13 / var(--sheet-alpha)) 100%
-  );
-  border: 1px solid rgb(200 162 74 / calc(.26 + .2 * var(--sheet-p)));
-  border-bottom: 0;
-  box-shadow: 0 -14px 48px rgb(0 0 0 / calc(.36 + .28 * var(--sheet-p)));
-  backdrop-filter: blur(calc(16px - 10px * var(--sheet-p)));
-  -webkit-backdrop-filter: blur(calc(16px - 10px * var(--sheet-p)));
-  transform: translate3d(-50%, var(--sheet-y, calc(100% - var(--sheet-handle-h))), 0);
-  transition:
-    transform .38s cubic-bezier(.22, 1, .36, 1),
-    --sheet-p .38s cubic-bezier(.22, 1, .36, 1);
+  background: transparent;
+  transform: translate3d(0, 100%, 0);
+  transition: transform .32s cubic-bezier(.22, 1, .36, 1);
   will-change: transform;
-  overflow: hidden;
+  contain: layout style;
 }
 
-.ar-sheet.is-open {
-  --sheet-p: 1;
-  transform: translate3d(-50%, var(--sheet-y, 0px), 0);
-}
-
-.ar-sheet.is-dragging {
-  transition: none;
+.ar-sheet.is-dragging,
+.ar-sheet.is-dragging .ar-sheet__body,
+.ar-sheet.is-dragging .ar-sheet__arrow {
+  transition: none !important;
 }
 
 .ar-sheet__handle {
@@ -195,8 +171,10 @@ html, body.ar-page { height: 100%; }
   align-items: center;
   justify-content: center;
   padding: 10px max(14px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
-  border: 0;
-  background: transparent;
+  border: 1px solid rgba(200, 162, 74, .38);
+  border-bottom: 0;
+  border-radius: 22px 22px 0 0;
+  background: #15120e;
   color: var(--gold-soft);
   cursor: grab;
   touch-action: none;
@@ -220,11 +198,8 @@ html, body.ar-page { height: 100%; }
     rgba(226, 192, 122, .16) 0%,
     rgba(200, 162, 74, .06) 100%
   );
-  border: 1px solid rgba(226, 192, 122, .34);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 245, 220, .14),
-    0 4px 16px rgba(0, 0, 0, .24);
-  transition: background .25s ease, border-color .25s ease, box-shadow .25s ease;
+  border: 1px solid rgba(226, 192, 122, .38);
+  transition: background .2s ease, border-color .2s ease;
 }
 
 .ar-sheet__handle:hover .ar-sheet__bar,
@@ -234,14 +209,11 @@ html, body.ar-page { height: 100%; }
     rgba(226, 192, 122, .22) 0%,
     rgba(200, 162, 74, .1) 100%
   );
-  border-color: rgba(226, 192, 122, .58);
+  border-color: rgba(226, 192, 122, .62);
 }
 
 .ar-sheet.is-speaking .ar-sheet__bar {
   border-color: rgba(226, 192, 122, .85);
-  box-shadow:
-    0 0 18px rgba(200, 162, 74, .34),
-    inset 0 1px 0 rgba(255, 245, 220, .2);
 }
 
 .ar-sheet__wing {
@@ -252,11 +224,11 @@ html, body.ar-page { height: 100%; }
 }
 
 .ar-sheet__wing--left {
-  background: linear-gradient(90deg, transparent 0%, rgba(226, 192, 122, .65) 100%);
+  background: linear-gradient(90deg, transparent 0%, rgba(226, 192, 122, .7) 100%);
 }
 
 .ar-sheet__wing--right {
-  background: linear-gradient(270deg, transparent 0%, rgba(226, 192, 122, .65) 100%);
+  background: linear-gradient(270deg, transparent 0%, rgba(226, 192, 122, .7) 100%);
 }
 
 .ar-sheet__arrow {
@@ -265,9 +237,9 @@ html, body.ar-page { height: 100%; }
   height: 16px;
   display: block;
   color: var(--gold-soft);
-  filter: drop-shadow(0 0 6px rgba(226, 192, 122, .35));
-  transform: scaleY(calc(1 - 2 * var(--sheet-p)));
+  transform: scaleY(1);
   transform-origin: center;
+  transition: transform .32s cubic-bezier(.22, 1, .36, 1);
   will-change: transform;
 }
 
@@ -278,7 +250,12 @@ html, body.ar-page { height: 100%; }
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  opacity: calc(.5 + .5 * var(--sheet-p));
+  background: #14110d;
+  border-left: 1px solid rgba(200, 162, 74, .34);
+  border-right: 1px solid rgba(200, 162, 74, .34);
+  opacity: .5;
+  transition: opacity .32s cubic-bezier(.22, 1, .36, 1);
+  will-change: opacity;
   padding: 6px max(22px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(22px, env(safe-area-inset-left, 0px));
 }
 
@@ -504,17 +481,12 @@ html, body.ar-page { height: 100%; }
 /* ---------- мобильный портрет и общие мобильные экраны ---------- */
 @media (max-width: 900px), (max-height: 540px) {
   .ar-sheet {
-    left: 0;
-    right: 0;
     width: 100%;
-    border-left: 0;
-    border-right: 0;
-    border-radius: 22px 22px 0 0;
-    transform: translate3d(0, var(--sheet-y, calc(100% - var(--sheet-handle-h))), 0);
   }
 
-  .ar-sheet.is-open {
-    transform: translate3d(0, var(--sheet-y, 0px), 0);
+  .ar-sheet__handle {
+    border-left: 0;
+    border-right: 0;
   }
 
   .ar-sheet__bar {
@@ -527,6 +499,8 @@ html, body.ar-page { height: 100%; }
   }
 
   .ar-sheet__body {
+    border-left: 0;
+    border-right: 0;
     padding: 4px max(18px, env(safe-area-inset-right, 0px)) calc(18px + env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px));
   }
 
@@ -614,10 +588,10 @@ html, body.ar-page { height: 100%; }
 
   .ar-sheet {
     max-height: calc(100dvh - 44px);
-    border-radius: 18px 18px 0 0;
   }
 
   .ar-sheet__handle {
+    border-radius: 18px 18px 0 0;
     padding: 7px max(16px, env(safe-area-inset-right, 0px)) max(7px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
   }
 
@@ -668,5 +642,5 @@ html, body.ar-page { height: 100%; }
 
 @media (prefers-reduced-motion: reduce) {
   .ar-reticle__line { animation: none; }
-  .ar-sheet, .ar-sheet__arrow { transition: none; }
+  .ar-sheet, .ar-sheet__body, .ar-sheet__arrow { transition: none; }
 }
