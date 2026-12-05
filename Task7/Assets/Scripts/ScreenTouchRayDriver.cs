@@ -10,6 +10,7 @@ namespace Task7
     public class ScreenTouchRayDriver : MonoBehaviour
     {
         public Camera viewer;
+        public WebXRSessionController sessionController;
         public ArtifactReset artifact;
         public WebXRARSurfacePlacer surfacePlacer;
 
@@ -30,6 +31,8 @@ namespace Task7
         {
             _rayInteractor = GetComponent<XRRayInteractor>();
             if (viewer == null) viewer = Camera.main;
+            if (sessionController == null && viewer != null)
+                sessionController = viewer.GetComponent<WebXRSessionController>();
             if (surfacePlacer == null) surfacePlacer = FindFirstObjectByType<WebXRARSurfacePlacer>();
 
             _rayInteractor.lineType = XRRayInteractor.LineType.StraightLine;
@@ -118,9 +121,16 @@ namespace Task7
             return false;
         }
 
+        private Ray BuildScreenRay(Vector2 screenPosition)
+        {
+            if (sessionController != null)
+                return sessionController.ScreenPointToARRay(screenPosition);
+            return viewer.ScreenPointToRay(screenPosition);
+        }
+
         private void UpdateRay(Vector2 screenPosition)
         {
-            Ray ray = viewer.ScreenPointToRay(screenPosition);
+            Ray ray = BuildScreenRay(screenPosition);
 
             // XRRayInteractor берёт origin из своего Transform, а направление — из forward.
             transform.SetPositionAndRotation(ray.origin, Quaternion.LookRotation(ray.direction, Vector3.up));
@@ -128,7 +138,7 @@ namespace Task7
 
         private bool TryStartDrag(Vector2 screenPosition)
         {
-            Ray ray = viewer.ScreenPointToRay(screenPosition);
+            Ray ray = BuildScreenRay(screenPosition);
             if (!Physics.Raycast(ray, out RaycastHit hit, maxDistance, raycastMask,
                     QueryTriggerInteraction.Ignore))
                 return false;

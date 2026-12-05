@@ -54,10 +54,10 @@ namespace Task7
             if (surfacePlacer != null && surfacePlacer.IsInAR)
             {
                 string status = surfacePlacer.IsAnchoredToSurface
-                    ? "Поверхность: приклеен"
-                    : (surfacePlacer.HasActiveHit ? "Поверхность: найдена" : "Наведите на поверхность...");
-                GUI.Box(new Rect(14f, 88f, 230f, 30f), GUIContent.none, _fpsBox);
-                GUI.Label(new Rect(18f, 88f, 222f, 30f), status, _fpsLabel);
+                    ? "AR: LOCKED TO SURFACE"
+                    : (surfacePlacer.HasActiveHit ? "AR: SURFACE READY (TAP)" : "AR: SCAN FLOOR...");
+                GUI.Box(new Rect(14f, 88f, 240f, 30f), GUIContent.none, _fpsBox);
+                GUI.Label(new Rect(18f, 88f, 232f, 30f), status, _fpsLabel);
             }
         }
 

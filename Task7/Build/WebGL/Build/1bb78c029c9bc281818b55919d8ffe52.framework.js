@@ -683,12 +683,19 @@ void main()
             this.viewerHitTestSource = null;
           } else {
             var thisXRMananger = this;
-            this.xrSession.requestReferenceSpace('local').then(function (refSpace) {
-              thisXRMananger.xrSession.localRefSpace = refSpace;
-            });
             this.xrSession.requestReferenceSpace('viewer').then(function (refSpace) {
               thisXRMananger.viewerSpace = refSpace;
-              thisXRMananger.xrSession.requestHitTestSource({space: thisXRMananger.viewerSpace}).then(function (hitTestSource) {
+              var startPlaneHitTest = function () {
+                return thisXRMananger.xrSession.requestHitTestSource({
+                  space: thisXRMananger.viewerSpace,
+                  entityTypes: ['plane']
+                }).catch(function () {
+                  return thisXRMananger.xrSession.requestHitTestSource({
+                    space: thisXRMananger.viewerSpace
+                  });
+                });
+              };
+              startPlaneHitTest().then(function (hitTestSource) {
                 thisXRMananger.viewerHitTestSource = hitTestSource;
               });
             });
@@ -1164,20 +1171,23 @@ void main()
     
         this.getXRControllersData(frame, session.inputSources, session.refSpace, xrData);
     
-        if (session.isAR && this.viewerHitTestSource) {
+        if (session.isAR && this.viewerHitTestSource && session.refSpace) {
           HEAPF32[xrData.viewerHitTestPose.frameIndex] = xrData.frameNumber; // XRHitPoseData.frame
           var viewerHitTestResults = frame.getHitTestResults(this.viewerHitTestSource);
           if (viewerHitTestResults.length > 0) {
-            var hitTestPose = viewerHitTestResults[0].getPose(session.localRefSpace);
-            HEAPF32[xrData.viewerHitTestPose.availableIndex] = 1; // XRHitPoseData.available
-            HEAPF32[xrData.viewerHitTestPose.positionIndices[0]] = hitTestPose.transform.position.x; // XRHitPoseData.position[0]
-            var hitTestPoseBase = viewerHitTestResults[0].getPose(session.refSpace); // Ugly hack for y position on Samsung Internet
-            HEAPF32[xrData.viewerHitTestPose.positionIndices[1]] = hitTestPose.transform.position.y + Math.abs(hitTestPose.transform.position.y - hitTestPoseBase.transform.position.y); // XRHitPoseData.position[1]
-            HEAPF32[xrData.viewerHitTestPose.positionIndices[2]] = -hitTestPose.transform.position.z; // XRHitPoseData.position[2]
-            HEAPF32[xrData.viewerHitTestPose.rotationIndices[0]] = -hitTestPose.transform.orientation.x; // XRHitPoseData.rotation[0]
-            HEAPF32[xrData.viewerHitTestPose.rotationIndices[1]] = -hitTestPose.transform.orientation.y; // XRHitPoseData.rotation[1]
-            HEAPF32[xrData.viewerHitTestPose.rotationIndices[2]] = hitTestPose.transform.orientation.z; // XRHitPoseData.rotation[2]
-            HEAPF32[xrData.viewerHitTestPose.rotationIndices[3]] = hitTestPose.transform.orientation.w; // XRHitPoseData.rotation[3]
+            var hitTestPose = viewerHitTestResults[0].getPose(session.refSpace);
+            if (hitTestPose) {
+              HEAPF32[xrData.viewerHitTestPose.availableIndex] = 1; // XRHitPoseData.available
+              HEAPF32[xrData.viewerHitTestPose.positionIndices[0]] = hitTestPose.transform.position.x; // XRHitPoseData.position[0]
+              HEAPF32[xrData.viewerHitTestPose.positionIndices[1]] = hitTestPose.transform.position.y; // XRHitPoseData.position[1]
+              HEAPF32[xrData.viewerHitTestPose.positionIndices[2]] = -hitTestPose.transform.position.z; // XRHitPoseData.position[2]
+              HEAPF32[xrData.viewerHitTestPose.rotationIndices[0]] = -hitTestPose.transform.orientation.x; // XRHitPoseData.rotation[0]
+              HEAPF32[xrData.viewerHitTestPose.rotationIndices[1]] = -hitTestPose.transform.orientation.y; // XRHitPoseData.rotation[1]
+              HEAPF32[xrData.viewerHitTestPose.rotationIndices[2]] = hitTestPose.transform.orientation.z; // XRHitPoseData.rotation[2]
+              HEAPF32[xrData.viewerHitTestPose.rotationIndices[3]] = hitTestPose.transform.orientation.w; // XRHitPoseData.rotation[3]
+            } else {
+              HEAPF32[xrData.viewerHitTestPose.availableIndex] = 0; // XRHitPoseData.available
+            }
           } else {
             HEAPF32[xrData.viewerHitTestPose.availableIndex] = 0; // XRHitPoseData.available
           }

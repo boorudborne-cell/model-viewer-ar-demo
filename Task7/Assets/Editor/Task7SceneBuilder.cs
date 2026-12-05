@@ -3,6 +3,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.SpatialTracking;
 using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
@@ -66,15 +67,20 @@ namespace Task7.EditorTools
             camera.fieldOfView = 60f;
 
             cameraGO.AddComponent<AudioListener>();
-            var webXRCamera = cameraGO.AddComponent<WebXRCamera>();
-            cameraGO.AddComponent<WebXR.WebXRController>();
+
+            // 6DoF-трекинг телефона/гарнитуры через XRInputSubsystem ("WebXR Tracked Display").
+            // Без TrackedPoseDriver камера остаётся замороженной в (0,0,0), из-за чего
+            // ретикл и объекты в AR плывут и не совпадают с реальной поверхностью.
+            var poseDriver = cameraGO.AddComponent<TrackedPoseDriver>();
+            poseDriver.SetPoseSource(
+                TrackedPoseDriver.DeviceType.GenericXRDevice,
+                TrackedPoseDriver.TrackedPose.Center);
+            poseDriver.trackingType = TrackedPoseDriver.TrackingType.RotationAndPosition;
+            poseDriver.updateType = TrackedPoseDriver.UpdateType.UpdateAndBeforeRender;
+            poseDriver.UseRelativeTransform = false;
+
             var sessionController = cameraGO.AddComponent<WebXRSessionController>();
             sessionController.normalBackground = camera.backgroundColor;
-
-            // В WebXR AR пакет выключает cameraMain и включает cameraARL. Без
-            // назначенной AR-камеры не рендерится вообще ничего, поэтому
-            // используем основную камеру как mono-камеру AR-сессии.
-            AssignWebXRCamera(webXRCamera, camera);
 
             // ---------- Свет ----------
             var lightGO = new GameObject("Key Light");
@@ -92,7 +98,7 @@ namespace Task7.EditorTools
             var artifact = GameObject.CreatePrimitive(PrimitiveType.Cube);
             artifact.name = "Artifact";
             artifact.transform.SetParent(rig.transform, false);
-            artifact.transform.localScale = Vector3.one * 0.3f;
+            artifact.transform.localScale = Vector3.one * 0.22f;
 
             var artifactRenderer = artifact.GetComponent<MeshRenderer>();
             artifactRenderer.sharedMaterial = artifactMaterial;
@@ -143,10 +149,12 @@ namespace Task7.EditorTools
             var surfacePlacer = artifact.AddComponent<WebXRARSurfacePlacer>();
             surfacePlacer.xrRig = rig.transform;
             surfacePlacer.artifact = artifact.transform;
+            surfacePlacer.viewer = cameraGO.transform;
             surfacePlacer.viewerAnchor = anchor;
             surfacePlacer.feedback = feedback;
             surfacePlacer.reticleMaterial = reticleMaterial;
             surfacePlacer.autoStickOnFirstSurface = true;
+            surfacePlacer.stableFramesRequired = 10;
             surfacePlacer.maxDragDistance = 8f;
 
             var surfaceTransformer = artifact.AddComponent<SurfaceSnapGrabTransformer>();
@@ -156,7 +164,7 @@ namespace Task7.EditorTools
             pinch.target = artifact.transform;
             pinch.anchor = anchor;
             pinch.surfacePlacer = surfacePlacer;
-            pinch.minScale = 0.12f;
+            pinch.minScale = 0.08f;
             pinch.maxScale = 0.5f;
             pinch.minViewerDistance = 1.0f;
 
@@ -164,7 +172,7 @@ namespace Task7.EditorTools
             reset.anchor = anchor;
             reset.scaler = pinch;
             reset.surfacePlacer = surfacePlacer;
-            reset.resetLocalScale = Vector3.one * 0.3f;
+            reset.resetLocalScale = Vector3.one * 0.22f;
 
             diagnostics.viewer = camera;
             diagnostics.artifact = artifact.transform;
@@ -183,6 +191,7 @@ namespace Task7.EditorTools
             // как лишняя синяя стрелка от камеры к кубу.
             var touchDriver = touchRayGO.AddComponent<ScreenTouchRayDriver>();
             touchDriver.viewer = camera;
+            touchDriver.sessionController = sessionController;
             touchDriver.artifact = reset;
             touchDriver.surfacePlacer = surfacePlacer;
             touchDriver.raycastMask = ~0;
@@ -292,18 +301,6 @@ namespace Task7.EditorTools
             visual.setLineColorGradient = true;
             visual.validColorGradient = valid;
             visual.invalidColorGradient = invalid;
-        }
-
-        private static void AssignWebXRCamera(WebXRCamera webXRCamera, Camera camera)
-        {
-            var serialized = new SerializedObject(webXRCamera);
-            SerializedProperty main = serialized.FindProperty("cameraMain");
-            SerializedProperty arLeft = serialized.FindProperty("cameraARL");
-            SerializedProperty arRight = serialized.FindProperty("cameraARR");
-            if (main != null) main.objectReferenceValue = camera;
-            if (arLeft != null) arLeft.objectReferenceValue = camera;
-            if (arRight != null) arRight.objectReferenceValue = null;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static Material GetOrCreateArtifactMaterial()
