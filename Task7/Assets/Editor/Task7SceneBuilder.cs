@@ -13,12 +13,7 @@ using Task7;
 
 namespace Task7.EditorTools
 {
-    /// <summary>
-    /// Создаёт сцену Task7 программно: WebXR rig + bridge WebXR Input System,
-    /// XR Interaction Manager, контроллерные XR Ray Interactor, экранный
-    /// Touch Ray для телефона и куб-артефакт с XR Grab Interactable,
-    /// масштабированием двумя пальцами и визуальной обратной связью.
-    /// </summary>
+
     public static class Task7SceneBuilder
     {
         public const string ScenePath = "Assets/Scenes/WebARInteractionScene.unity";
@@ -28,6 +23,7 @@ namespace Task7.EditorTools
         private const string OutlineMaterialPath = ArtifactFolder + "/ArtifactOutline.mat";
         private const string LineMaterialPath = ArtifactFolder + "/InteractionLine.mat";
         private const string ControllerMaterialPath = ArtifactFolder + "/ControllerMaterial.mat";
+        private const string ReticleMaterialPath = ArtifactFolder + "/SurfaceReticle.mat";
 
         [MenuItem("Task7/1. Создать сцену", false, 1)]
         public static void CreateSceneFromMenu()
@@ -46,6 +42,7 @@ namespace Task7.EditorTools
             Material outlineMaterial = GetOrCreateOutlineMaterial();
             Material lineMaterial = GetOrCreateLineMaterial();
             Material controllerMaterial = GetOrCreateControllerMaterial();
+            Material reticleMaterial = GetOrCreateReticleMaterial();
 
             // ---------- XR Rig ----------
             var rig = new GameObject("XR Rig");
@@ -143,9 +140,22 @@ namespace Task7.EditorTools
             feedback.outlineRenderer = outlineRenderer;
             feedback.baseColor = new Color(0.10f, 0.72f, 0.85f, 1f);
 
+            var surfacePlacer = artifact.AddComponent<WebXRARSurfacePlacer>();
+            surfacePlacer.xrRig = rig.transform;
+            surfacePlacer.artifact = artifact.transform;
+            surfacePlacer.viewerAnchor = anchor;
+            surfacePlacer.feedback = feedback;
+            surfacePlacer.reticleMaterial = reticleMaterial;
+            surfacePlacer.autoStickOnFirstSurface = true;
+            surfacePlacer.maxDragDistance = 8f;
+
+            var surfaceTransformer = artifact.AddComponent<SurfaceSnapGrabTransformer>();
+            surfaceTransformer.surfacePlacer = surfacePlacer;
+
             var pinch = artifact.AddComponent<PinchScaleGesture>();
             pinch.target = artifact.transform;
             pinch.anchor = anchor;
+            pinch.surfacePlacer = surfacePlacer;
             pinch.minScale = 0.12f;
             pinch.maxScale = 0.5f;
             pinch.minViewerDistance = 1.0f;
@@ -153,10 +163,12 @@ namespace Task7.EditorTools
             var reset = artifact.AddComponent<ArtifactReset>();
             reset.anchor = anchor;
             reset.scaler = pinch;
+            reset.surfacePlacer = surfacePlacer;
             reset.resetLocalScale = Vector3.one * 0.3f;
 
             diagnostics.viewer = camera;
             diagnostics.artifact = artifact.transform;
+            diagnostics.surfacePlacer = surfacePlacer;
 
             // ---------- Экранный луч для AR без контроллеров ----------
             var touchRayGO = new GameObject("Screen Touch Ray");
@@ -172,6 +184,7 @@ namespace Task7.EditorTools
             var touchDriver = touchRayGO.AddComponent<ScreenTouchRayDriver>();
             touchDriver.viewer = camera;
             touchDriver.artifact = reset;
+            touchDriver.surfacePlacer = surfacePlacer;
             touchDriver.raycastMask = ~0;
             touchDriver.maxDistance = 10f;
 
@@ -370,6 +383,24 @@ namespace Task7.EditorTools
             if (material.HasProperty("_Color")) material.SetColor("_Color", color);
 
             AssetDatabase.CreateAsset(material, ControllerMaterialPath);
+            return material;
+        }
+
+        private static Material GetOrCreateReticleMaterial()
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(ReticleMaterialPath);
+            if (existing != null) return existing;
+
+            Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (shader == null) shader = Shader.Find("Unlit/Color");
+
+            var material = new Material(shader) { name = "SurfaceReticle" };
+            var color = new Color(0.18f, 0.96f, 0.72f, 1f);
+            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
+            if (material.HasProperty("_Color")) material.SetColor("_Color", color);
+            if (material.HasProperty("_Cull")) material.SetFloat("_Cull", 0f);
+
+            AssetDatabase.CreateAsset(material, ReticleMaterialPath);
             return material;
         }
 

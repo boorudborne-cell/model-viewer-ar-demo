@@ -86,16 +86,16 @@
       <button id="enterar" disabled>Войти в AR</button>
       <button id="resetobj" disabled>Сброс объекта</button>
     </div>
-    <p class="hint" id="hint">Один палец — навести луч и перетащить куб, два пальца — масштаб (pinch), двойной тап по пустому месту — вернуть куб к камере. На устройстве с контроллерами работают XR Ray Interactor и XR Grab Interactable.</p>
+    <p class="hint" id="hint">В AR наведите камеру на поверхность — куб автоматически приклеится к ней. Тап по поверхности переставляет куб, 1 палец по кубу — перетаскивание по поверхности, 2 пальца — масштаб (pinch), двойной тап — сброс.</p>
   </div>
 
   <script>
     var buildUrl = "Build";
-    var loaderUrl = buildUrl + "/afe0f6bd2bafd5e1e2ebac56ee25741a.loader.js";
+    var loaderUrl = buildUrl + "/e5836fbe5a548e4e91541a53acca3925.loader.js";
     var config = {
-      dataUrl: buildUrl + "/4714af5532bd170304e8c581c39e6088.data",
+      dataUrl: buildUrl + "/1fc50df1fe54d8d5c1f8d73fee40ece0.data",
       frameworkUrl: buildUrl + "/bdf799b03dfbee1ce38e03d3d4e57c12.framework.js",
-      codeUrl: buildUrl + "/9560a1a972e3757621bc79901ce82ea5.wasm",
+      codeUrl: buildUrl + "/9d8c13e3f993ff0bacfcf8e29397277d.wasm",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "ZCourse",
       productName: "Task7 WebAR — XRI Grab _ Pinch",
@@ -133,7 +133,7 @@
     var inAR = false;
     var arSupported = false;
 
-    var defaultHint = "Один палец — луч и перетаскивание, два пальца — pinch-масштаб. Двойной тап по пустому месту возвращает куб к камере. В AR доступны XR Ray Interactor и XR Grab Interactable.";
+    var defaultHint = "В AR наведите камеру на поверхность — куб приклеится к ней. Тап по поверхности переставляет куб, 1 палец — перетаскивание по поверхности, 2 пальца — pinch-масштаб, двойной тап — сброс.";
 
     resetButton.addEventListener("click", function () {
       if (!unityInstance) return;

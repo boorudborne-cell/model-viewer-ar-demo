@@ -11,12 +11,14 @@ namespace Task7
     {
         public ViewerSpaceAnchor anchor;
         public PinchScaleGesture scaler;
+        public WebXRARSurfacePlacer surfacePlacer;
         public Vector3 resetLocalScale = new Vector3(0.3f, 0.3f, 0.3f);
 
         private void Awake()
         {
             if (anchor == null) anchor = GetComponent<ViewerSpaceAnchor>();
             if (scaler == null) scaler = GetComponent<PinchScaleGesture>();
+            if (surfacePlacer == null) surfacePlacer = GetComponent<WebXRARSurfacePlacer>();
         }
 
         /// <summary>Публичный метод для WebGL-кнопки и двойного тапа.</summary>
@@ -24,7 +26,10 @@ namespace Task7
         {
             if (scaler != null) scaler.ResetScale();
             transform.localScale = resetLocalScale;
-            if (anchor != null) anchor.ResetToViewer();
+            if (surfacePlacer != null)
+                surfacePlacer.ResetSurfaceState();
+            else if (anchor != null)
+                anchor.ResetToViewer();
             var feedback = GetComponent<ArtifactInteractionFeedback>();
             if (feedback != null) feedback.Flash();
             Debug.Log("[Task7] Artifact reset");

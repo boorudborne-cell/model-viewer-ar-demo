@@ -4,12 +4,7 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 namespace Task7
 {
-    /// <summary>
-    /// Масштабирование объекта двумя пальцами (pinch) в WebGL/AR,
-    /// а также колесом мыши в редакторе. При старте pinch принудительно
-    /// завершается ray-захват, а XR Grab Interactable не трогает scale —
-    /// иначе XRI и жест борются за localScale и объект «залипает».
-    /// </summary>
+
     public class PinchScaleGesture : MonoBehaviour
     {
         [Tooltip("Объект, который масштабируется (по умолчанию — этот).")]
@@ -20,6 +15,9 @@ namespace Task7
 
         [Tooltip("Экранный драйвер, чтобы гарантированно завершить захват.")]
         public ScreenTouchRayDriver touchDriver;
+
+        [Tooltip("Привязка к AR-поверхности: при масштабировании нижняя грань остаётся на поверхности.")]
+        public WebXRARSurfacePlacer surfacePlacer;
 
         [Min(0.01f)] public float minScale = 0.12f;
 
@@ -49,6 +47,7 @@ namespace Task7
             if (target == null) target = transform;
             if (anchor == null) anchor = GetComponent<ViewerSpaceAnchor>();
             if (touchDriver == null) touchDriver = FindFirstObjectByType<ScreenTouchRayDriver>();
+            if (surfacePlacer == null) surfacePlacer = GetComponent<WebXRARSurfacePlacer>();
             if (minViewerDistance <= 0.01f) minViewerDistance = 1.0f;
 
             _initialScale = target.localScale;
@@ -92,7 +91,7 @@ namespace Task7
                     Vector3 scale = _startScale * factor;
                     scale = ClampScale(scale);
                     target.localScale = scale;
-                    KeepOutsideCamera();
+                    ApplyPostScaleConstraint();
                     return;
                 }
             }
@@ -120,7 +119,7 @@ namespace Task7
                     float factor = Mathf.Exp(scroll * wheelSensitivity * 0.01f);
                     target.localScale = ClampScale(target.localScale * factor);
                     if (anchor != null) anchor.ReleaseAnchor();
-                    KeepOutsideCamera();
+                    ApplyPostScaleConstraint();
                 }
             }
         }
@@ -132,6 +131,17 @@ namespace Task7
             if (maxAxis > maxScale) scale *= maxScale / maxAxis;
             if (minAxis < minScale) scale *= minScale / minAxis;
             return scale;
+        }
+
+        private void ApplyPostScaleConstraint()
+        {
+            if (surfacePlacer != null && surfacePlacer.IsAnchoredToSurface)
+            {
+                surfacePlacer.RefreshSurfaceSnap();
+                return;
+            }
+
+            KeepOutsideCamera();
         }
 
         /// <summary>

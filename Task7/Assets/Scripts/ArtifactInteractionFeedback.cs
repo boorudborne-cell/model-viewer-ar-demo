@@ -4,12 +4,7 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 namespace Task7
 {
-    /// <summary>
-    /// Визуальный отклик на взаимодействие с XR Grab Interactable:
-    /// подсветка при наведении, смена цвета и emission при захвате,
-    /// вспышка при активации и контурная обводка. При первом захвате
-    /// объект отпускается из viewer-space, чтобы его можно было двигать.
-    /// </summary>
+
     [RequireComponent(typeof(XRGrabInteractable))]
     public class ArtifactInteractionFeedback : MonoBehaviour
     {

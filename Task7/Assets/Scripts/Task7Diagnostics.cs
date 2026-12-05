@@ -14,6 +14,7 @@ namespace Task7
     {
         public Camera viewer;
         public Transform artifact;
+        public WebXRARSurfacePlacer surfacePlacer;
 
         private int _lastControllerCount = -1;
         private int _lastTouchscreenCount = -1;
@@ -49,6 +50,15 @@ namespace Task7
             EnsureFpsStyles();
             GUI.Box(new Rect(14f, 52f, 110f, 30f), GUIContent.none, _fpsBox);
             GUI.Label(new Rect(18f, 52f, 102f, 30f), _fpsText, _fpsLabel);
+
+            if (surfacePlacer != null && surfacePlacer.IsInAR)
+            {
+                string status = surfacePlacer.IsAnchoredToSurface
+                    ? "Поверхность: приклеен"
+                    : (surfacePlacer.HasActiveHit ? "Поверхность: найдена" : "Наведите на поверхность...");
+                GUI.Box(new Rect(14f, 88f, 230f, 30f), GUIContent.none, _fpsBox);
+                GUI.Label(new Rect(18f, 88f, 222f, 30f), status, _fpsLabel);
+            }
         }
 
         private void EnsureFpsStyles()

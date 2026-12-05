@@ -34,11 +34,8 @@ namespace Task7.EditorTools
 
         public static void BuildWebGL()
         {
-            if (!File.Exists(Task7SceneBuilder.ScenePath))
-            {
-                Debug.Log("[Task7] Scene not found — creating it first.");
-                Task7SceneBuilder.CreateScene();
-            }
+            Debug.Log("[Task7] Rebuilding scene before WebGL export...");
+            Task7SceneBuilder.CreateScene();
 
             ConfigureXR();
             ConfigurePlayerSettings();

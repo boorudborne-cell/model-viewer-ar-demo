@@ -86,7 +86,7 @@
       <button id="enterar" disabled>Войти в AR</button>
       <button id="resetobj" disabled>Сброс объекта</button>
     </div>
-    <p class="hint" id="hint">Один палец — навести луч и перетащить куб, два пальца — масштаб (pinch), двойной тап по пустому месту — вернуть куб к камере. На устройстве с контроллерами работают XR Ray Interactor и XR Grab Interactable.</p>
+    <p class="hint" id="hint">В AR наведите камеру на поверхность — куб автоматически приклеится к ней. Тап по поверхности переставляет куб, 1 палец по кубу — перетаскивание по поверхности, 2 пальца — масштаб (pinch), двойной тап — сброс.</p>
   </div>
 
   <script>
@@ -139,7 +139,7 @@
     var inAR = false;
     var arSupported = false;
 
-    var defaultHint = "Один палец — луч и перетаскивание, два пальца — pinch-масштаб. Двойной тап по пустому месту возвращает куб к камере. В AR доступны XR Ray Interactor и XR Grab Interactable.";
+    var defaultHint = "В AR наведите камеру на поверхность — куб приклеится к ней. Тап по поверхности переставляет куб, 1 палец — перетаскивание по поверхности, 2 пальца — pinch-масштаб, двойной тап — сброс.";
 
     resetButton.addEventListener("click", function () {
       if (!unityInstance) return;

@@ -5,19 +5,13 @@ using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 namespace Task7
 {
-    /// <summary>
-    /// Экранный ray-интерактор для WebXR AR на телефоне без контроллеров.
-    /// Луч выходит из камеры через точку касания; при касании объекта
-    /// запускается ручная XRI-интеракция (StartManualInteraction), поэтому
-    /// XR Grab Interactable перемещается вслед за пальцем. Линия луча
-    /// намеренно не рисуется — на телефоне она выглядит как лишняя стрелка.
-    /// Двойной тап по пустому месту возвращает объект в viewer-space.
-    /// </summary>
+
     [RequireComponent(typeof(XRRayInteractor))]
     public class ScreenTouchRayDriver : MonoBehaviour
     {
         public Camera viewer;
         public ArtifactReset artifact;
+        public WebXRARSurfacePlacer surfacePlacer;
 
         [Tooltip("Максимальная длина луча, м.")]
         public float maxDistance = 10f;
@@ -36,6 +30,7 @@ namespace Task7
         {
             _rayInteractor = GetComponent<XRRayInteractor>();
             if (viewer == null) viewer = Camera.main;
+            if (surfacePlacer == null) surfacePlacer = FindFirstObjectByType<WebXRARSurfacePlacer>();
 
             _rayInteractor.lineType = XRRayInteractor.LineType.StraightLine;
             _rayInteractor.maxRaycastDistance = maxDistance;
@@ -74,7 +69,13 @@ namespace Task7
             UpdateRay(screenPosition);
 
             if (pressedThisFrame && !TryStartDrag(screenPosition))
-                RegisterTap(screenPosition);
+            {
+                if (!RegisterTap(screenPosition) &&
+                    surfacePlacer != null && surfacePlacer.IsInAR && surfacePlacer.HasActiveHit)
+                {
+                    surfacePlacer.TryPlaceAtCurrentHit(true);
+                }
+            }
 
             if (releasedThisFrame)
                 EndDrag();
@@ -160,7 +161,7 @@ namespace Task7
             Debug.Log("[Task7] Touch ray drag ended");
         }
 
-        private void RegisterTap(Vector2 position)
+        private bool RegisterTap(Vector2 position)
         {
             if (Time.unscaledTime - _lastTapTime <= 0.38f &&
                 Vector2.Distance(position, _lastTapPosition) < 80f)
@@ -168,14 +169,15 @@ namespace Task7
                 if (artifact != null)
                 {
                     artifact.ResetToViewer();
-                    Debug.Log("[Task7] Double tap: artifact reset to viewer-space");
+                    Debug.Log("[Task7] Double tap: artifact reset");
                 }
                 _lastTapTime = -10f;
-                return;
+                return true;
             }
 
             _lastTapTime = Time.unscaledTime;
             _lastTapPosition = position;
+            return false;
         }
     }
 }
